@@ -1,64 +1,31 @@
 package dev.ajithgoveas.khatape.ui.screen.viewExpense
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
-import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.ErrorState
 import dev.ajithgoveas.khatape.ui.components.KhataPeAppTopBar
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.navigation.Route
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,26 +36,24 @@ fun ViewExpenseScreen(
     expenseId: Long,
     modifier: Modifier = Modifier,
     navController: NavHostController,
-    viewModel: ViewExpenseViewModel = hiltViewModel()
+    viewModel: ViewExpenseViewModel = koinViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
     var showSuccessOverlay by remember { mutableStateOf(false) }
 
-    LaunchedEffect(expenseId) { viewModel.setExpenseId(expenseId) }
+    // Load the transaction details when the screen opens
+    LaunchedEffect(expenseId) {
+        viewModel.setExpenseId(expenseId)
+    }
 
+    // Handle side effects (Navigation, Snackbars, Overlays)
     LaunchedEffect(Unit) {
         viewModel.sideEffects.collect { effect ->
             when (effect) {
                 is ViewExpenseSideEffect.NavigateBack -> navController.popBackStack()
                 is ViewExpenseSideEffect.ShowError -> snackBarHostState.showSnackbar(effect.message)
-                is ViewExpenseSideEffect.NavigateToEdit -> navController.navigate(
-                    Route.EditExpense(
-                        effect.expenseId
-                    )
-                )
-
+                is ViewExpenseSideEffect.NavigateToEdit -> navController.navigate(Route.EditExpense(effect.expenseId))
                 is ViewExpenseSideEffect.TransactionSettled -> showSuccessOverlay = true
             }
         }
@@ -96,253 +61,180 @@ fun ViewExpenseScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = modifier,
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 KhataPeAppTopBar(
                     title = "Transaction Details",
-                    subtitle = uiState.transaction?.description?.ifBlank { "Statement Entry" }
-                        ?: "Details",
-                    emoji = "🧾",
                     onBackClick = { navController.popBackStack() },
-                    scrollBehavior = scrollBehavior,
                     actions = {
-                        IconButton(onClick = { viewModel.onEvent(ViewExpenseEvent.EditClicked) }) {
-                            Icon(Icons.Default.Edit, "Edit")
+                        uiState.transaction?.let {
+                            IconButton(onClick = { viewModel.onEvent(ViewExpenseEvent.EditClicked) }) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onBackground)
+                            }
+                            IconButton(onClick = { viewModel.onEvent(ViewExpenseEvent.DeleteClicked) }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = ExpenseRed)
+                            }
                         }
                     }
                 )
             },
             snackbarHost = { SnackbarHost(snackBarHostState) }
-        ) { innerPadding ->
-            Box(modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize()) {
-                when {
-                    uiState.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
-                    uiState.isError -> ErrorState(
-                        modifier = Modifier.fillMaxSize(),
-                        "Error loading details. Try again!"
-                    )
-
-                    uiState.transaction != null && uiState.friend != null -> {
-                        ExpenseDetailsContent(
-                            uiState = uiState,
-                            onDelete = { viewModel.onEvent(ViewExpenseEvent.DeleteClicked) },
-                            onSettle = { viewModel.onEvent(ViewExpenseEvent.SettleClicked) }
-                        )
-                    }
-                }
-            }
-        }
-
-        SettledSuccessOverlay(
-            isVisible = showSuccessOverlay,
-            onFinished = {
-                showSuccessOverlay = false
-                navController.popBackStack()
-            }
-        )
-    }
-}
-
-@Composable
-private fun ExpenseDetailsContent(
-    uiState: ViewExpenseUiState,
-    onDelete: () -> Unit,
-    onSettle: () -> Unit
-) {
-    val txn = uiState.transaction!!
-    val friend = uiState.friend!!
-    val isCredit = txn.direction == TransactionDirection.CREDIT
-    val accentColor = if (isCredit) Color(0xFF2E7D32) else Color(0xFFC62828)
-    val containerBg = if (isCredit) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Main Transaction Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(0.4f))
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
             ) {
-                // Avatar with status ring
-                Surface(
-                    shape = CircleShape,
-                    color = accentColor.copy(0.1f),
-                    modifier = Modifier.size(80.dp),
-                    border = BorderStroke(2.dp, accentColor.copy(0.2f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        AvatarIcon(name = friend.name, modifier = Modifier.size(80.dp))
-                    }
-                }
+                when {
+                    uiState.isLoading -> LoadingState()
+                    uiState.isError -> ErrorState(errorText = "Entry not found.")
+                    uiState.transaction != null -> {
+                        val txn = uiState.transaction!!
+                        val isCredit = txn.direction == TransactionDirection.CREDIT
+                        val accentColor = if (isCredit) IncomeGreen else MaterialTheme.colorScheme.onBackground
 
-                Spacer(Modifier.height(16.dp))
-
-                Text(
-                    text = friend.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black
-                )
-
-                // Direction Label Badge
-                Surface(
-                    color = containerBg,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    Text(
-                        text = if (isCredit) "YOU PAID" else "THEY PAID",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accentColor,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                // Huge Amount Display
-                Text(
-                    text = "₹${txn.amount.toInt()}",
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Black,
-                    color = accentColor
-                )
-
-                Spacer(Modifier.height(32.dp))
-
-                // Details List
-                DetailRow(
-                    Icons.AutoMirrored.Filled.Notes,
-                    "Remarks",
-                    txn.description.ifBlank { "No remarks added" })
-                DetailRow(
-                    Icons.Default.Event,
-                    "Transaction Date",
-                    Instant.ofEpochMilli(txn.timestamp).atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy"))
-                )
-
-                txn.dueDate?.let {
-                    DetailRow(
-                        Icons.Default.Timer,
-                        "Expected Settlement",
-                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-                            .format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-                    )
-                }
-
-                // Settled Status Banner
-                AnimatedVisibility(visible = txn.isSettled) {
-                    Surface(
-                        color = Color(0xFFE8F5E9),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 24.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 24.dp, vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF2E7D32))
-                            Spacer(Modifier.width(8.dp))
+                            // Receipt Header Label
+                            Surface(
+                                shape = CircleShape,
+                                color = accentColor.copy(alpha = 0.1f)
+                            ) {
+                                Text(
+                                    text = if (isCredit) "YOU PAID" else "THEY PAID",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = accentColor,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            // Large Amount Display
                             Text(
-                                "FULLY SETTLED",
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF2E7D32)
+                                text = "₹${txn.amount.toInt()}",
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = 64.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-2).sp
+                                ),
+                                color = accentColor
                             )
+
+                            Spacer(modifier = Modifier.height(48.dp))
+
+                            // Receipt Details Card
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                                ) {
+                                    DetailRow(
+                                        label = "Date",
+                                        value = Instant.ofEpochMilli(txn.timestamp)
+                                            .atZone(ZoneId.systemDefault())
+                                            .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+                                    )
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    DetailRow(
+                                        label = "Description",
+                                        value = txn.description.ifBlank { "No description provided" }
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            // Action Buttons based on Settlement Status
+                            if (!txn.isSettled) {
+                                Button(
+                                    onClick = { viewModel.onEvent(ViewExpenseEvent.SettleClicked) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        "MARK AS SETTLED",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                            } else {
+                                Surface(
+                                    color = IncomeGreen.copy(alpha = 0.1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = IncomeGreen)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "TRANSACTION SETTLED",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Black,
+                                            color = IncomeGreen,
+                                            letterSpacing = 1.sp
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Actions
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!txn.isSettled) {
-                Button(
-                    onClick = onSettle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B5E20))
-                ) {
-                    Icon(Icons.Default.CheckCircle, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("MARK AS SETTLED", fontWeight = FontWeight.Bold)
+        // Overlay that handles its own dismissal logic (From SettledSuccessOverlay.kt)
+        if (showSuccessOverlay) {
+            SettledSuccessOverlay(
+                onDismiss = {
+                    showSuccessOverlay = false
+                    navController.popBackStack()
                 }
-            }
-
-            OutlinedButton(
-                onClick = onDelete,
-                enabled = !uiState.isDeleting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(0.3f))
-            ) {
-                if (uiState.isDeleting) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "DELETE ENTRY",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            )
         }
     }
 }
 
 @Composable
-private fun DetailRow(icon: ImageVector, label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
-            modifier = Modifier.size(36.dp)
-        ) {
-            Icon(
-                icon,
-                null,
-                modifier = Modifier.padding(8.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.outline
-            )
-            Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        }
+private fun DetailRow(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Medium
+        )
     }
 }

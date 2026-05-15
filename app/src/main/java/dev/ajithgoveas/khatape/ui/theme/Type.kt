@@ -1,9 +1,12 @@
 package dev.ajithgoveas.khatape.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.googlefonts.Font
 import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.unit.sp
 import dev.ajithgoveas.khatape.R
 
 val provider = GoogleFont.Provider(
@@ -12,38 +15,105 @@ val provider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs
 )
 
-val bodyFontFamily = FontFamily(
+val UrbanistFontFamily = FontFamily(
     Font(
-        googleFont = GoogleFont("Poppins"),
+        googleFont = GoogleFont("Urbanist"),
         fontProvider = provider,
+        weight = FontWeight.Normal
+    ),
+    Font(
+        googleFont = GoogleFont("Urbanist"),
+        fontProvider = provider,
+        weight = FontWeight.Medium
+    ),
+    Font(
+        googleFont = GoogleFont("Urbanist"),
+        fontProvider = provider,
+        weight = FontWeight.SemiBold
+    ),
+    Font(
+        googleFont = GoogleFont("Urbanist"),
+        fontProvider = provider,
+        weight = FontWeight.Bold
+    ),
+    Font(
+        googleFont = GoogleFont("Urbanist"),
+        fontProvider = provider,
+        weight = FontWeight.ExtraBold
     )
 )
 
-val displayFontFamily = FontFamily(
-    Font(
-        googleFont = GoogleFont("Lato"),
-        fontProvider = provider,
-    )
-)
-
-// Default Material 3 typography values
 val baseline = Typography()
 
 val AppTypography = Typography(
-    displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
-    displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
-    displaySmall = baseline.displaySmall.copy(fontFamily = displayFontFamily),
-    headlineLarge = baseline.headlineLarge.copy(fontFamily = displayFontFamily),
-    headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
-    headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
-    titleLarge = baseline.titleLarge.copy(fontFamily = displayFontFamily),
-    titleMedium = baseline.titleMedium.copy(fontFamily = displayFontFamily),
-    titleSmall = baseline.titleSmall.copy(fontFamily = displayFontFamily),
-    bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
-    bodyMedium = baseline.bodyMedium.copy(fontFamily = bodyFontFamily),
-    bodySmall = baseline.bodySmall.copy(fontFamily = bodyFontFamily),
-    labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
-    labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
-    labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
+    displayLarge = baseline.displayLarge.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.ExtraBold
+    ),
+    displayMedium = baseline.displayMedium.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Bold
+    ),
+    displaySmall = baseline.displaySmall.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Bold
+    ),
+    headlineLarge = baseline.headlineLarge.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Bold
+    ),
+    headlineMedium = baseline.headlineMedium.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.SemiBold
+    ),
+    headlineSmall = baseline.headlineSmall.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleLarge = baseline.titleLarge.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp
+    ),
+    titleMedium = baseline.titleMedium.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Medium
+    ),
+    titleSmall = baseline.titleSmall.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Medium
+    ),
+    bodyLarge = baseline.bodyLarge.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Normal
+    ),
+    bodyMedium = baseline.bodyMedium.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Normal
+    ),
+    bodySmall = baseline.bodySmall.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Normal
+    ),
+    labelLarge = baseline.labelLarge.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Medium
+    ),
+    labelMedium = baseline.labelMedium.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Medium
+    ),
+    labelSmall = baseline.labelSmall.copy(
+        fontFamily = UrbanistFontFamily,
+        fontWeight = FontWeight.Medium
+    ),
 )
 
+// Custom styles for specific elements
+val CurrencyStyle = TextStyle(
+    fontFamily = UrbanistFontFamily,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 32.sp,
+    lineHeight = 40.sp,
+    letterSpacing = 0.sp
+)

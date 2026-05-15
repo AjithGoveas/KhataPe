@@ -5,9 +5,9 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.screen.analytics.BalanceOverview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
 
-class GetBalanceOverviewUseCase @Inject constructor(
+
+class GetBalanceOverviewUseCase (
     private val repository: TransactionRepository
 ) {
     operator fun invoke(): Flow<BalanceOverview> =

@@ -7,7 +7,7 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import javax.inject.Inject
+
 import kotlin.math.abs
 
 data class DistributionResult(
@@ -16,7 +16,7 @@ data class DistributionResult(
 )
 
 // GetDistributionUseCase.kt
-class GetDistributionUseCase @Inject constructor(
+class GetDistributionUseCase (
     private val transactionRepository: TransactionRepository,
     private val friendRepository: FriendRepository
 ) {

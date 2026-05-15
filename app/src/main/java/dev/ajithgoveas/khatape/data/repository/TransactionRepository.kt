@@ -6,9 +6,9 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
 
-class TransactionRepository @Inject constructor(
+
+class TransactionRepository (
     private val transactionDao: TransactionDao
 ) {
     // CREATE: Adds a new transaction.

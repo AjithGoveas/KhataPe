@@ -2,7 +2,7 @@ package dev.ajithgoveas.khatape.ui.screen.analytics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.usecase.analytics.GetBalanceOverviewUseCase
 import dev.ajithgoveas.khatape.domain.usecase.analytics.GetDistributionUseCase
 import dev.ajithgoveas.khatape.domain.usecase.analytics.GetNetWorthTrendUseCase
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
+
 
 // UI State
 data class AnalyticsUiState(
@@ -34,8 +34,8 @@ data class BalanceOverview(
     val netBalance: Double
 )
 
-@HiltViewModel
-class AnalyticsViewModel @Inject constructor(
+
+class AnalyticsViewModel (
     private val getNetWorthTrendUseCase: GetNetWorthTrendUseCase,
     private val getBalanceOverviewUseCase: GetBalanceOverviewUseCase,
     private val getDistributionUseCase: GetDistributionUseCase

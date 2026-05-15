@@ -2,7 +2,6 @@ package dev.ajithgoveas.khatape.ui.screen.friends
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.PendingActions
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,57 +41,60 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
 import dev.ajithgoveas.khatape.ui.components.KhataPeAppTopBar
 import dev.ajithgoveas.khatape.ui.navigation.Route
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import org.koin.androidx.compose.koinViewModel
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FriendsScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
-    friendsViewModel: FriendsViewModel = hiltViewModel(),
-    createFriendViewModel: CreateFriendViewModel = hiltViewModel()
+    friendsViewModel: FriendsViewModel = koinViewModel(),
+    createFriendViewModel: CreateFriendViewModel = koinViewModel()
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var currentSort by remember { mutableStateOf(FriendSort.NAME) }
     var currentFilter by remember { mutableStateOf(FriendFilter.ALL) }
 
-    val summaries by friendsViewModel.friends.collectAsState()
+    val summaries by friendsViewModel.friends.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackBarHostState = remember { SnackbarHostState() }
 
-    // RESTORED: Listen for creation success to navigate
     LaunchedEffect(Unit) {
         createFriendViewModel.sideEffects.collect { effect ->
             when (effect) {
-                is CreateFriendSideEffect.FriendCreated -> {
-                    navController.navigate(Route.FriendDetail(effect.id))
-                }
+                is CreateFriendSideEffect.FriendCreated -> navController.navigate(
+                    Route.FriendDetail(
+                        effect.id
+                    )
+                )
 
-                is CreateFriendSideEffect.ShowError -> {
-                    snackBarHostState.showSnackbar(effect.message)
-                }
+                is CreateFriendSideEffect.ShowError -> snackBarHostState.showSnackbar(effect.message)
             }
         }
     }
@@ -112,17 +117,23 @@ fun FriendsScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KhataPeAppTopBar(
-                title = "Hisab-Kitab",
-                subtitle = "Manage your active khatas",
-                emoji = "📒",
+                title = "Customers",
+                subtitle = {
+                    Text(
+                        "${summaries.size} active accounts",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = { showMenu = true }) {
                         Icon(
-                            Icons.Default.FilterList,
-                            tint = MaterialTheme.colorScheme.primary,
+                            Icons.Rounded.FilterList,
+                            tint = MaterialTheme.colorScheme.onBackground,
                             contentDescription = "Filter"
                         )
                     }
@@ -135,39 +146,46 @@ fun FriendsScreen(
                 }
             )
         },
-        floatingActionButton = { AddKhataFAB(onClick = { showDialog = true }) },
+        floatingActionButton = {
+            // Updated to a sleek premium pill shape
+            ExtendedFloatingActionButton(
+                onClick = { showDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White,
+                shape = RoundedCornerShape(24.dp),
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 4.dp,
+                    pressedElevation = 8.dp
+                )
+            ) {
+                Icon(Icons.Rounded.PersonAdd, null)
+                Spacer(Modifier.width(8.dp))
+                Text("ADD FRIEND", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+            }
+        },
         snackbarHost = { SnackbarHost(snackBarHostState) }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 12.dp,
-                bottom = 100.dp,
-                start = 16.dp,
-                end = 16.dp
+                top = innerPadding.calculateTopPadding() + 24.dp,
+                bottom = 120.dp, // Clears the custom central FAB nav bar
+                start = 24.dp,
+                end = 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { KhataOverviewStrip(summaries) }
 
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(4.dp, 16.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "YOUR KHATAS",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 1.5.sp
-                    )
-                }
+                Text(
+                    text = "DIRECTORY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                )
             }
 
             if (processedSummaries.isEmpty()) {
@@ -196,26 +214,26 @@ fun KhataOverviewStrip(summaries: List<FriendSummary>) {
     val totalGive = summaries.sumOf { it.totalDebit }
 
     Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(vertical = 24.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BalanceItem("Lene Hai", totalGet, Color(0xFF1B5E20)) // Hindi term for "Get"
-            VerticalDivider(
+            BalanceItem("Receivable", totalGet, IncomeGreen)
+            Box(
                 modifier = Modifier
-                    .height(32.dp)
-                    .width(1.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
+                    .height(40.dp)
+                    .width(1.dp)
+                    .background(MaterialTheme.colorScheme.outline)
             )
-            BalanceItem("Dene Hai", totalGive, Color(0xFFB71C1C)) // Hindi term for "Give"
+            BalanceItem("Payable", totalGive, ExpenseRed)
         }
     }
 }
@@ -224,15 +242,20 @@ fun KhataOverviewStrip(summaries: List<FriendSummary>) {
 private fun BalanceItem(label: String, amount: Double, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            label,
+            text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = color,
-            fontWeight = FontWeight.Bold
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.sp
         )
+        Spacer(Modifier.height(8.dp))
         Text(
-            "₹${amount.toInt()}",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Black
+            text = "₹${amount.toInt()}",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp
+            ),
+            color = color
         )
     }
 }
@@ -240,44 +263,29 @@ private fun BalanceItem(label: String, amount: Double, color: Color) {
 @Composable
 fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
     val netBalance = summary.totalCredit - summary.totalDebit
-    val indicatorColor = when {
-        netBalance > 0 -> Color(0xFF43A047)
-        netBalance < 0 -> Color(0xFFE53935)
-        else -> MaterialTheme.colorScheme.outlineVariant
+    val accentColor = when {
+        netBalance > 0 -> IncomeGreen
+        netBalance < 0 -> MaterialTheme.colorScheme.onBackground // Black/White for debt per premium design specs
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar with a "User Ring"
-            Box(contentAlignment = Alignment.BottomEnd) {
-                Surface(
-                    shape = CircleShape,
-                    border = BorderStroke(2.dp, indicatorColor.copy(alpha = 0.2f)),
-                    modifier = Modifier.size(54.dp)
-                ) {
-                    AvatarIcon(name = summary.name)
-                }
-                // Small dot for active/unsettled status
-                if (netBalance != 0.0) {
-                    Box(
-                        Modifier
-                            .size(12.dp)
-                            .background(indicatorColor, CircleShape)
-                            .border(2.dp, Color.White, CircleShape)
-                    )
-                }
-            }
+            AvatarIcon(
+                name = summary.name,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
 
             Spacer(Modifier.width(16.dp))
 
@@ -285,38 +293,33 @@ fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
                 Text(
                     text = summary.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1A1A1A)
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-
-                val statusLabel = when {
-                    netBalance > 0 -> "You'll get back"
-                    netBalance < 0 -> "You owe them"
-                    else -> "All clear"
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = statusLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = if (netBalance > 0) "Owes you" else if (netBalance < 0) "You owe" else "Settled",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            // High impact amount display
             if (netBalance != 0.0) {
-                Text(
-                    text = "₹${Math.abs(netBalance).toInt()}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = indicatorColor
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "₹${abs(netBalance).toInt()}",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = accentColor
+                    )
+                }
             } else {
                 Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outlineVariant
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = "Settled",
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -325,39 +328,49 @@ fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
 
 @Composable
 private fun EmptyState() {
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 64.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(top = 8.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Text("🫂", fontSize = 60.sp)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "No contacts found",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "Tap '+' to start a new Hisab",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.outline
-        )
-    }
-}
-
-@Composable
-private fun AddKhataFAB(onClick: () -> Unit) {
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        containerColor = Color(0xFFFF9800), // Saffron
-        contentColor = Color.White,
-        shape = RoundedCornerShape(18.dp),
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-    ) {
-        Icon(Icons.Default.Add, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text("ADD NEW HISAB", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 48.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Group,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "No Contacts Yet",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Add a customer to start tracking your shared expenses and splits.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -371,22 +384,68 @@ private fun FriendsActionMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(4.dp) // Subtle internal padding for the menu
     ) {
         DropdownMenuItem(
-            text = { Text("Sort by Name") },
+            text = {
+                Text(
+                    "Name (A-Z)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
             onClick = { onSortChange(FriendSort.NAME); onDismiss() },
-            leadingIcon = { Icon(Icons.Default.SortByAlpha, null) }
+            leadingIcon = {
+                Icon(
+                    Icons.Rounded.SortByAlpha,
+                    null,
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
         )
         DropdownMenuItem(
-            text = { Text("Filter Pending") },
+            text = {
+                Text(
+                    "Only Pending",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
             onClick = { onFilterChange(FriendFilter.PENDING); onDismiss() },
-            leadingIcon = { Icon(Icons.Default.FilterList, null) }
+            leadingIcon = {
+                Icon(
+                    Icons.Rounded.PendingActions,
+                    null,
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
         )
-        HorizontalDivider()
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 4.dp),
+            color = MaterialTheme.colorScheme.outline
+        )
         DropdownMenuItem(
-            text = { Text("Show All") },
-            onClick = { onFilterChange(FriendFilter.ALL); onDismiss() }
+            text = {
+                Text(
+                    "Show All",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
+            onClick = { onFilterChange(FriendFilter.ALL); onDismiss() },
+            leadingIcon = {
+                Icon(
+                    Icons.Rounded.ClearAll,
+                    null,
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
         )
     }
 }

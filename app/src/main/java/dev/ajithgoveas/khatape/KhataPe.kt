@@ -4,8 +4,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -27,11 +29,11 @@ import dev.ajithgoveas.khatape.ui.screen.friendDetail.FriendDetailScreen
 import dev.ajithgoveas.khatape.ui.screen.friends.FriendsScreen
 import dev.ajithgoveas.khatape.ui.screen.settings.SettingsScreen
 import dev.ajithgoveas.khatape.ui.screen.viewExpense.ViewExpenseScreen
-import dev.ajithgoveas.khatape.ui.theme.KhataPeTheme
 
 @Composable
 fun KhataPe(
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    initialViewExpenseId: Long? = null
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -44,56 +46,63 @@ fun KhataPe(
                 dest.hasRoute<Route.SettingsGraph>()
     } ?: false
 
-    KhataPeTheme {
-        Scaffold(
-            bottomBar = {
-                if (shouldShowBottomBar) BottomNavigationBar(navController)
+    Scaffold(
+        bottomBar = {
+            if (shouldShowBottomBar) BottomNavigationBar(navController)
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+            startDestination = Route.DashboardGraph,
+            enterTransition = { fadeIn(animationSpec = tween(400)) },
+            exitTransition = { fadeOut(animationSpec = tween(400)) }
+        ) {
+            // ... (rest of the NavHost content)
+            // Dashboard Graph
+            navigation<Route.DashboardGraph>(startDestination = Route.Dashboard) {
+                composable<Route.Dashboard> { DashboardScreen() }
             }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                startDestination = Route.DashboardGraph,
-                enterTransition = { fadeIn(animationSpec = tween(400)) },
-                exitTransition = { fadeOut(animationSpec = tween(400)) }
-            ) {
-                // Dashboard Graph
-                navigation<Route.DashboardGraph>(startDestination = Route.Dashboard) {
-                    composable<Route.Dashboard> { DashboardScreen() }
-                }
 
-                // Analytics Graph
-                navigation<Route.AnalyticsGraph>(startDestination = Route.Analytics) {
-                    composable<Route.Analytics> { AnalyticsScreen() }
-                }
+            // Analytics Graph
+            navigation<Route.AnalyticsGraph>(startDestination = Route.Analytics) {
+                composable<Route.Analytics> { AnalyticsScreen() }
+            }
 
-                // Friends Graph
-                navigation<Route.FriendsGraph>(startDestination = Route.FriendsList) {
-                    composable<Route.FriendsList> {
-                        FriendsScreen(navController = navController)
-                    }
-                    composable<Route.FriendDetail> { backStackEntry ->
-                        val args = backStackEntry.toRoute<Route.FriendDetail>()
-                        FriendDetailScreen(friendId = args.friendId, navController = navController)
-                    }
-                    composable<Route.AddExpense> { backStackEntry ->
-                        val args = backStackEntry.toRoute<Route.AddExpense>()
-                        AddExpenseScreen(friendId = args.friendId, navController = navController)
-                    }
-                    composable<Route.ViewExpense> { backStackEntry ->
-                        val args = backStackEntry.toRoute<Route.ViewExpense>()
-                        ViewExpenseScreen(expenseId = args.expenseId, navController = navController)
-                    }
-                    composable<Route.EditExpense> { backStackEntry ->
-                        val args = backStackEntry.toRoute<Route.EditExpense>()
-                        EditExpenseScreen(expenseId = args.expenseId, navController = navController)
-                    }
+            // Friends Graph
+            navigation<Route.FriendsGraph>(startDestination = Route.FriendsList) {
+                composable<Route.FriendsList> {
+                    FriendsScreen(navController = navController)
                 }
+                composable<Route.FriendDetail> { backStackEntry ->
+                    val args = backStackEntry.toRoute<Route.FriendDetail>()
+                    FriendDetailScreen(friendId = args.friendId, navController = navController)
+                }
+                composable<Route.AddExpense> { backStackEntry ->
+                    val args = backStackEntry.toRoute<Route.AddExpense>()
+                    AddExpenseScreen(friendId = args.friendId, navController = navController)
+                }
+                composable<Route.ViewExpense> { backStackEntry ->
+                    val args = backStackEntry.toRoute<Route.ViewExpense>()
+                    ViewExpenseScreen(expenseId = args.expenseId, navController = navController)
+                }
+                composable<Route.EditExpense> { backStackEntry ->
+                    val args = backStackEntry.toRoute<Route.EditExpense>()
+                    EditExpenseScreen(expenseId = args.expenseId, navController = navController)
+                }
+            }
 
-                // Settings Graph
-                navigation<Route.SettingsGraph>(startDestination = Route.Settings) {
-                    composable<Route.Settings> { SettingsScreen() }
-                }
+            // Settings Graph
+            navigation<Route.SettingsGraph>(startDestination = Route.Settings) {
+                composable<Route.Settings> { SettingsScreen() }
+            }
+        }
+
+        // If the Activity asked to open a specific expense, navigate now (once)
+        LaunchedEffect(initialViewExpenseId) {
+            initialViewExpenseId?.let { id ->
+                navController.navigate(Route.ViewExpense(id))
             }
         }
     }

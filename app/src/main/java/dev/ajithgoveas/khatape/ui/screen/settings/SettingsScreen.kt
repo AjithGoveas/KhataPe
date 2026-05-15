@@ -1,290 +1,311 @@
 package dev.ajithgoveas.khatape.ui.screen.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.SettingsSuggest
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import dev.ajithgoveas.khatape.ui.components.KhataPeAppTopBar
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.PrimaryBrand
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = koinViewModel()
 ) {
-    val currentTheme by viewModel.themeState.collectAsState()
-    val snackBarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    val currentTheme by viewModel.themeState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
-    // Logic for clearing data
-    val onClearData = {
-        viewModel.clearAllData { success ->
-            coroutineScope.launch {
-                snackBarHostState.showSnackbar(
-                    if (success) "Database cleared 🧹" else "Failed to clear data"
-                )
-            }
-        }
-    }
-
-    if (showDeleteDialog) {
-        DeleteSafetyDialog(
-            onDismiss = { showDeleteDialog = false },
-            onConfirm = {
-                showDeleteDialog = false
-                onClearData()
-            }
-        )
-    }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showClearDataDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            KhataPeAppTopBar(
-                title = "Settings",
-                subtitle = "Preferences & App Customization",
-                emoji = "⚙️"
-            )
+            KhataPeAppTopBar(title = "Settings")
         },
-        snackbarHost = { SnackbarHost(snackBarHostState) }
-    ) { innerPadding ->
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(paddingValues)
+                .padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
         ) {
-            /*
-            item { SettingSectionTitle("Appearance") }
+
+            // --- APPEARANCE SECTION ---
             item {
-                SettingsCard(
-                    title = "App Theme",
-                    description = "Current: ${currentTheme.name.lowercase().capitalize()}",
-                    icon = Icons.Outlined.ColorLens,
-                    content = {
-                        ThemeDropDown(
-                            currentTheme = currentTheme,
-                            onThemeSelected = { viewModel.setTheme(it) }
-                        )
+                SettingsGroup(title = "APPEARANCE") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Palette,
+                        title = "App Theme",
+                        subtitle = "Select your preferred aesthetic",
+                        currentValue = currentTheme.name.lowercase().replaceFirstChar { it.uppercase() },
+                        onClick = { showThemeDialog = true }
+                    )
+                }
+            }
+
+            // --- DATA MANAGEMENT SECTION ---
+            item {
+                SettingsGroup(title = "DATA & PRIVACY") {
+                    SettingsRow(
+                        icon = Icons.Rounded.CloudUpload,
+                        title = "Backup Data",
+                        subtitle = "Save a copy of your records",
+                        onClick = {
+                            scope.launch { snackbarHostState.showSnackbar("Backup feature coming soon!") }
+                        }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    SettingsRow(
+                        icon = Icons.Rounded.DeleteForever,
+                        title = "Clear All Data",
+                        subtitle = "Permanently delete all records",
+                        isDestructive = true, // Styles it red
+                        onClick = { showClearDataDialog = true }
+                    )
+                }
+            }
+
+            // --- ABOUT SECTION ---
+            item {
+                SettingsGroup(title = "ABOUT") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Info,
+                        title = "Version",
+                        subtitle = "1.0.0 (Beta)",
+                        onClick = null // No click action
+                    )
+                }
+            }
+        }
+    }
+
+    // --- DIALOGS ---
+    if (showThemeDialog) {
+        ThemeSelectionDialog(
+            currentTheme = currentTheme,
+            onThemeSelected = { viewModel.setTheme(it) },
+            onDismiss = { showThemeDialog = false }
+        )
+    }
+
+    if (showClearDataDialog) {
+        ClearDataConfirmationDialog(
+            onConfirm = {
+                showClearDataDialog = false
+                viewModel.clearAllData { success ->
+                    scope.launch {
+                        if (success) {
+                            snackbarHostState.showSnackbar("All data cleared successfully.")
+                        } else {
+                            snackbarHostState.showSnackbar("Failed to clear data.")
+                        }
                     }
-                )
-            }
-            */
+                }
+            },
+            onDismiss = { showClearDataDialog = false }
+        )
+    }
+}
 
-            item { SettingSectionTitle("Account & Data") }
-            item {
-                SettingsCard(
-                    title = "Wipe All Data",
-                    description = "Permanent deletion of all records",
-                    icon = Icons.Outlined.DeleteForever,
-                    color = MaterialTheme.colorScheme.error,
-                    onClick = { showDeleteDialog = true }
-                )
+@Composable
+private fun SettingsGroup(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 1.sp,
+            modifier = Modifier.padding(bottom = 8.dp, start = 8.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column {
+                content()
             }
-
-            item { SettingSectionTitle("About") }
-            item {
-                SettingsCard(
-                    title = "Credits",
-                    description = "Developed by Ajith Goveas\nInspired by modern M3 design.",
-                    icon = Icons.Outlined.Info
-                )
-            }
-
-            item { AppSignature() }
         }
     }
 }
 
 @Composable
-private fun SettingSectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
-    )
-}
-
-@Composable
-private fun SettingsCard(
-    title: String,
-    description: String,
+private fun SettingsRow(
     icon: ImageVector,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: (() -> Unit)? = null,
-    content: @Composable (() -> Unit)? = null
+    title: String,
+    subtitle: String,
+    currentValue: String? = null,
+    isDestructive: Boolean = false,
+    onClick: (() -> Unit)? = null
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-        ),
-        // If onClick is null, we disable the click ripple entirely for a better feel
-        onClick = onClick ?: {},
-        enabled = onClick != null
+    val contentColor = if (isDestructive) ExpenseRed else MaterialTheme.colorScheme.onBackground
+    val iconBgColor = if (isDestructive) ExpenseRed.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        // Styled Icon Box
+        Box(
             modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(iconBgColor),
+            contentAlignment = Alignment.Center
         ) {
-            // 1. Leading Icon
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = color,
+                tint = contentColor,
                 modifier = Modifier.size(24.dp)
             )
+        }
 
-            // 2. Text Column (The "Spacer")
-            // Weight(1f) fills available space, pushing 'content' to the far right
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = color,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp // Improves readability for longer descriptions
-                )
-            }
+        Spacer(modifier = Modifier.width(16.dp))
 
-            // 3. Trailing Content (Dropdown, Switch, etc.)
-            // Only adds padding if content is actually present
-            content?.let {
-                Box(modifier = Modifier.padding(start = 8.dp)) {
-                    it()
-                }
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentColor
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (currentValue != null) {
+            Text(
+                text = currentValue,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
+
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThemeDropDown(
+private fun ThemeSelectionDialog(
     currentTheme: AppTheme,
-    onThemeSelected: (AppTheme) -> Unit
+    onThemeSelected: (AppTheme) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    var isExpanded by remember { mutableStateOf(false) }
-
-    Box {
-        Card(
-            onClick = { isExpanded = true },
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 48.dp, start = 24.dp, end = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = when (currentTheme) {
-                        AppTheme.LIGHT -> Icons.Default.LightMode
-                        AppTheme.DARK -> Icons.Default.DarkMode
-                        AppTheme.SYSTEM -> Icons.Default.SettingsSuggest
+            Text(
+                text = "Select Theme",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+
+            AppTheme.values().forEach { theme ->
+                val isSelected = currentTheme == theme
+
+                Surface(
+                    onClick = {
+                        onThemeSelected(theme)
+                        onDismiss()
                     },
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = currentTheme.name.lowercase().replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.labelLarge
-                )
-
-                // FIXED: Call the composable directly here
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded)
-            }
-        }
-
-        // Rounded Aesthetic Menu
-        MaterialTheme(
-            shapes = MaterialTheme.shapes.copy(
-                extraSmall = RoundedCornerShape(16.dp)
-            )
-        ) {
-            DropdownMenu(
-                expanded = isExpanded,
-                onDismissRequest = { isExpanded = false },
-                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            ) {
-                AppTheme.entries.forEach { theme ->
-                    DropdownMenuItem(
-                        text = { Text(theme.name.lowercase().capitalize()) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = when (theme) {
-                                    AppTheme.LIGHT -> Icons.Default.LightMode
-                                    AppTheme.DARK -> Icons.Default.DarkMode
-                                    AppTheme.SYSTEM -> Icons.Default.SettingsSuggest
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        onClick = {
-                            onThemeSelected(theme)
-                            isExpanded = false
-                        }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                     )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = when(theme) {
+                                AppTheme.LIGHT -> Icons.Rounded.LightMode
+                                AppTheme.DARK -> Icons.Rounded.DarkMode
+                                AppTheme.SYSTEM -> Icons.Rounded.SettingsSystemDaydream
+                            },
+                            contentDescription = null,
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = theme.name.lowercase().replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -292,45 +313,52 @@ fun ThemeDropDown(
 }
 
 @Composable
-private fun AppSignature() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "KhataPe v1.0.0",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Made with ❤️ in Mangaluru",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-private fun String.capitalize() = this.replaceFirstChar { it.uppercase() }
-
-@Composable
-fun DeleteSafetyDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ClearDataConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wipe Database?") },
-        text = { Text("This will delete all Khatas. This action is irreversible.") },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Warning, contentDescription = null, tint = ExpenseRed)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Clear All Data",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        },
+        text = {
+            Text(
+                text = "Are you sure you want to permanently delete all your financial records, friends, and settings? This action cannot be undone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ExpenseRed,
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Confirm Delete")
+                Text("DELETE EVERYTHING", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-        shape = RoundedCornerShape(28.dp)
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+            ) {
+                Text("CANCEL", fontWeight = FontWeight.Bold)
+            }
+        }
     )
 }

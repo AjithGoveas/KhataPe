@@ -2,7 +2,7 @@ package dev.ajithgoveas.khatape.ui.screen.editExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
 
 data class ExpenseUiState(
     val friend: Friend? = null,
@@ -62,8 +62,8 @@ data class FormState(
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-class EditExpenseViewModel @Inject constructor(
+
+class EditExpenseViewModel (
     private val getTransactionById: GetTransactionByIdUseCase,
     private val getFriendById: GetFriendByIdUseCase,
     private val updateTransaction: UpdateTransactionUseCase

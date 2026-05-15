@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import javax.inject.Inject
+
 import kotlin.math.absoluteValue
 
-class GetNetWorthTrendUseCase @Inject constructor(
+class GetNetWorthTrendUseCase (
     private val transactionRepository: TransactionRepository
 ) {
     operator fun invoke(): Flow<TrendResult> {

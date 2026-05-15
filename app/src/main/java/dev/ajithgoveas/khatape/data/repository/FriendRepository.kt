@@ -2,10 +2,10 @@ package dev.ajithgoveas.khatape.data.repository
 
 import dev.ajithgoveas.khatape.data.local.dao.FriendDao
 import dev.ajithgoveas.khatape.data.local.entity.FriendEntity
-import javax.inject.Inject
+
 import kotlinx.coroutines.flow.Flow
 
-class FriendRepository @Inject constructor(
+class FriendRepository (
     private val friendDao: FriendDao
 ) {
     // Corrected to be a suspend function and return the Long ID,

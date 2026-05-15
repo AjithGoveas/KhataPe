@@ -2,7 +2,7 @@ package dev.ajithgoveas.khatape.ui.screen.viewExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.Transaction
@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
 
 sealed class ViewExpenseSideEffect {
     data class ShowError(val message: String) : ViewExpenseSideEffect()
@@ -44,8 +44,8 @@ sealed class ViewExpenseEvent {
     object SettleClicked : ViewExpenseEvent()
 }
 
-@HiltViewModel
-class ViewExpenseViewModel @Inject constructor(
+
+class ViewExpenseViewModel (
     private val getTransactionByIdUseCase: GetTransactionByIdUseCase,
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
     private val deleteTransactionUseCase: DeleteTransactionUseCase,

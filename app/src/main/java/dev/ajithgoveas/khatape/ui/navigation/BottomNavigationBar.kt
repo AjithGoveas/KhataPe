@@ -1,18 +1,29 @@
 package dev.ajithgoveas.khatape.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.StackedBarChart
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -21,42 +32,141 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 
 @Composable
 fun BottomNavigationBar(navController: NavController) {
-    val items = listOf(
-        Triple(Route.DashboardGraph, "Home", Icons.Default.Home),
-        Triple(Route.AnalyticsGraph, "Analytics", Icons.Default.StackedBarChart),
-        Triple(Route.FriendsGraph, "Friends", Icons.Default.Group),
-        Triple(Route.SettingsGraph, "Settings", Icons.Default.Settings)
-    )
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
 
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        // Lowering elevation slightly for M3 look, tonal elevation handles it
-        tonalElevation = 3.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Transparent)
+            .padding(24.dp), // Floats it off the bottom and sides
+        contentAlignment = Alignment.BottomCenter
     ) {
-        val navBackStackEntry by navController.currentBackStackEntryAsState()
-        val currentDestination = navBackStackEntry?.destination
-
-        items.forEach { (route, label, icon) ->
-            // Use hierarchy to keep tab active when in sub-screens
-            val isSelected = currentDestination?.hierarchy?.any {
-                it.hasRoute(route::class)
-            } == true
-
-            NavigationBarItem(
-                selected = isSelected,
-                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                icon = { Icon(icon, contentDescription = label) },
-                onClick = {
-                    navController.navigate(route) {
-                        // Standard Tab switching logic
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+        // Pure White Surface guarantees no purple M3 surface tint
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(72.dp),
+            shape = RoundedCornerShape(36.dp),
+            color = Color.White,
+            shadowElevation = 16.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavItem(
+                    label = "Home",
+                    icon = Icons.Default.Home,
+                    isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.DashboardGraph::class) } == true,
+                    onClick = {
+                        navController.navigate(Route.DashboardGraph) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
                     }
+                )
+
+                NavItem(
+                    label = "Stats",
+                    icon = Icons.Default.StackedBarChart,
+                    isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.AnalyticsGraph::class) } == true,
+                    onClick = {
+                        navController.navigate(Route.AnalyticsGraph) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+
+                // Central Floating Action Button perfectly centered
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable {
+                            navController.navigate(Route.FriendsGraph) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Expense",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
-            )
+
+                NavItem(
+                    label = "Friends",
+                    icon = Icons.Default.Group,
+                    isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.FriendsGraph::class) } == true,
+                    onClick = {
+                        navController.navigate(Route.FriendsGraph) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+
+                NavItem(
+                    label = "Settings",
+                    icon = Icons.Default.Settings,
+                    isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.SettingsGraph::class) } == true,
+                    onClick = {
+                        navController.navigate(Route.SettingsGraph) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(
+    label: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val color = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF8888A0)
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = color,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = color,
+            fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold
+        )
     }
 }

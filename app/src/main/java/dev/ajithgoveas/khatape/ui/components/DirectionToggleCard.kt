@@ -23,66 +23,64 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 
 @Composable
 fun DirectionToggleCard(
     selectedDirection: TransactionDirection,
-    onDirectionChange: (TransactionDirection) -> Unit
+    onDirectionChange: (TransactionDirection) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isCredit = selectedDirection == TransactionDirection.CREDIT
 
-    // Animate bias: -1f (Credit) to 1f (Debit)
     val targetBias by animateFloatAsState(
         targetValue = if (isCredit) -1f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "PillBias"
     )
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(64.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant // Flat gray container
     ) {
-        // Box handles the stacking of the background pill and the foreground text
         Box(
-            modifier = Modifier.padding(6.dp),
-            contentAlignment = BiasAlignment(
-                horizontalBias = targetBias,
-                verticalBias = 0f
-            )
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            contentAlignment = BiasAlignment(horizontalBias = targetBias, verticalBias = 0f)
         ) {
-            // THE SLIDING PILL
-            // It automatically moves because of the parent's BiasAlignment
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.5f)
                     .fillMaxHeight(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                color = if (isCredit) Color(0xFF2E7D32) else Color(0xFFC62828),
-                tonalElevation = 4.dp
+                shape = RoundedCornerShape(12.dp),
+                color = if (isCredit) IncomeGreen else MaterialTheme.colorScheme.onBackground, // High contrast black/white for debit
+                shadowElevation = 2.dp
             ) {}
 
-            // THE LABELS
             Row(modifier = Modifier.fillMaxSize()) {
                 ToggleButton(
                     label = "YOU PAID",
                     isSelected = isCredit,
                     modifier = Modifier.weight(1f),
-                    onClick = { onDirectionChange(TransactionDirection.CREDIT) })
+                    onClick = { onDirectionChange(TransactionDirection.CREDIT) }
+                )
                 ToggleButton(
                     label = "THEY PAID",
                     isSelected = !isCredit,
                     modifier = Modifier.weight(1f),
-                    onClick = { onDirectionChange(TransactionDirection.DEBIT) })
+                    onClick = { onDirectionChange(TransactionDirection.DEBIT) }
+                )
             }
         }
     }
@@ -90,26 +88,31 @@ fun DirectionToggleCard(
 
 @Composable
 private fun ToggleButton(
-    label: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit
+    label: String,
+    isSelected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
 ) {
     val textColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.outline,
-        label = "Color"
+        targetValue = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "TextColor"
     )
 
     Box(
         modifier = modifier
             .fillMaxHeight()
             .clickable(
-                interactionSource = remember { MutableInteractionSource() }, indication = null
-            ) { onClick() }, contentAlignment = Alignment.Center
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() },
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             color = textColor,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Black,
-            letterSpacing = 1.sp
+            letterSpacing = 0.5.sp
         )
     }
 }

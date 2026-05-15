@@ -1,9 +1,9 @@
 package dev.ajithgoveas.khatape.domain.usecase
 
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
-import javax.inject.Inject
 
-class DeleteTransactionUseCase @Inject constructor(
+
+class DeleteTransactionUseCase (
     private val transactionRepository: TransactionRepository
 ) {
     /**

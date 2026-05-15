@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
-import javax.inject.Inject
+
 
 // Update GetWeeklyFlowUseCase.kt
 data class WeeklyFlowResult(
@@ -20,7 +20,7 @@ data class WeeklyFlowResult(
 )
 
 // GetWeeklyFlowUseCase.kt
-class GetWeeklyFlowUseCase @Inject constructor(
+class GetWeeklyFlowUseCase (
     private val transactionRepository: TransactionRepository
 ) {
     operator fun invoke(): Flow<WeeklyFlowResult> {

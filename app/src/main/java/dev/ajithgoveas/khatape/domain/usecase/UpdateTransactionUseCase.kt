@@ -3,9 +3,9 @@ package dev.ajithgoveas.khatape.domain.usecase
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import kotlinx.coroutines.flow.firstOrNull
-import javax.inject.Inject
 
-class UpdateTransactionUseCase @Inject constructor(
+
+class UpdateTransactionUseCase (
     private val transactionRepository: TransactionRepository
 ) {
     suspend operator fun invoke(

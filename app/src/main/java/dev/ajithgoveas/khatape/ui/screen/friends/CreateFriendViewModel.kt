@@ -2,15 +2,15 @@ package dev.ajithgoveas.khatape.ui.screen.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.usecase.CreateFriendUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltViewModel
-class CreateFriendViewModel @Inject constructor(
+
+
+class CreateFriendViewModel (
     private val createFriend: CreateFriendUseCase
 ) : ViewModel() {
 

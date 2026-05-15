@@ -2,22 +2,19 @@ package dev.ajithgoveas.khatape.ui.screen.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
+import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import dev.ajithgoveas.khatape.data.local.ThemePreferenceManager
 import dev.ajithgoveas.khatape.domain.usecase.DeleteAllUseCase
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
+
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-enum class AppTheme {
-    LIGHT, DARK, SYSTEM
-}
 
-@HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel (
     private val deleteAllUseCase: DeleteAllUseCase,
     private val themePreferenceManager: ThemePreferenceManager
 ) : ViewModel() {

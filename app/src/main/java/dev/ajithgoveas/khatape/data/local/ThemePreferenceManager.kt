@@ -1,16 +1,13 @@
 package dev.ajithgoveas.khatape.data.local
 
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.ajithgoveas.khatape.ui.screen.settings.AppTheme
+import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
+import androidx.core.content.edit
 
-@Singleton
-class ThemePreferenceManager @Inject constructor(
-    @ApplicationContext context: Context
+class ThemePreferenceManager (
+    context: Context
 ) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -20,7 +17,7 @@ class ThemePreferenceManager @Inject constructor(
     val themeFlow = _themeFlow.asStateFlow()
 
     fun saveTheme(theme: AppTheme) {
-        prefs.edit().putString("theme_key", theme.name).apply()
+        prefs.edit { putString("theme_key", theme.name) }
         _themeFlow.value = theme // This line triggers the UI update!
     }
 

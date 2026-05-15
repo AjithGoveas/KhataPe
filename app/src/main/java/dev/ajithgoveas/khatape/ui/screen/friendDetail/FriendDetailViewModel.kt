@@ -2,7 +2,7 @@ package dev.ajithgoveas.khatape.ui.screen.friendDetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
 
 data class FriendDetailUiState(
     val friend: Friend? = null,
@@ -43,8 +43,8 @@ sealed class FriendDetailSideEffect {
     data class ShowError(val message: String) : FriendDetailSideEffect()
 }
 
-@HiltViewModel
-class FriendDetailViewModel @Inject constructor(
+
+class FriendDetailViewModel (
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
     private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
     private val getTransactionsForFriend: GetTransactionsForFriendUseCase,

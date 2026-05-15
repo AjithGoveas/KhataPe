@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -37,17 +40,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.model.Transaction
@@ -56,6 +60,9 @@ import dev.ajithgoveas.khatape.ui.components.ErrorState
 import dev.ajithgoveas.khatape.ui.components.KhataPeAppTopBar
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.navigation.Route
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -67,16 +74,14 @@ fun FriendDetailScreen(
     modifier: Modifier = Modifier,
     friendId: Long,
     navController: NavController,
-    viewModel: FriendDetailViewModel = hiltViewModel()
+    viewModel: FriendDetailViewModel = koinViewModel()
 ) {
-    // Initialize data
     LaunchedEffect(friendId) { viewModel.setFriendId(friendId) }
 
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackBarHostState = remember { SnackbarHostState() }
 
-    // Handle Side Effects (Navigation & Errors)
     LaunchedEffect(Unit) {
         viewModel.sideEffects.collect { effect ->
             when (effect) {
@@ -88,39 +93,48 @@ fun FriendDetailScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KhataPeAppTopBar(
                 title = uiState.friend?.name ?: "Loading...",
-                subtitle = "Statement of Account",
-                emoji = "👤",
+                subtitle = {
+                    Text(
+                        "Detailed Ledger",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 scrollBehavior = scrollBehavior,
                 onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(
                         onClick = { viewModel.onEvent(FriendDetailEvent.DeleteClicked) },
-                        enabled = !uiState.isDeleting // Disable while deleting
+                        enabled = !uiState.isDeleting
                     ) {
                         if (uiState.isDeleting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
-                            )
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                "Delete",
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            Icon(Icons.Rounded.DeleteOutline, "Delete Khata", tint = ExpenseRed)
                         }
                     }
                 }
             )
         },
         floatingActionButton = {
-            // Only show FAB if friend exists
             if (uiState.friend != null) {
-                AddExpenseFAB {
-                    navController.navigate(Route.AddExpense(friendId = friendId))
+                ExtendedFloatingActionButton(
+                    onClick = { navController.navigate(Route.AddExpense(friendId = friendId)) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(24.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 4.dp,
+                        pressedElevation = 8.dp
+                    )
+                ) {
+                    Icon(Icons.Rounded.Add, "Add Entry")
+                    Spacer(Modifier.width(8.dp))
+                    Text("NEW ENTRY", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
                 }
             }
         },
@@ -130,21 +144,18 @@ fun FriendDetailScreen(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
         ) {
             when {
-                uiState.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
+                uiState.isLoading -> LoadingState()
                 uiState.isError || uiState.friend == null -> ErrorState(
-                    errorText = "Could not load this Khata.",
-                    modifier = Modifier.fillMaxSize()
+                    errorText = "Could not find this ledger."
                 )
 
                 else -> {
                     TransactionList(
                         summary = uiState.friendSummary,
                         transactions = uiState.transactions,
-                        navController = navController,
-                        modifier = Modifier.fillMaxSize()
+                        navController = navController
                     )
                 }
             }
@@ -154,17 +165,20 @@ fun FriendDetailScreen(
 
 @Composable
 fun TransactionList(
-    summary: FriendSummary?, // Passed from ViewModel
+    summary: FriendSummary?,
     transactions: List<Transaction>,
-    navController: NavController,
-    modifier: Modifier = Modifier
+    navController: NavController
 ) {
     LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = 24.dp,
+            bottom = 120.dp,
+            start = 24.dp,
+            end = 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Use summary if available, otherwise fallback to list calculation
         item {
             BalanceSummaryHeader(
                 totalCredit = summary?.totalCredit ?: 0.0,
@@ -175,19 +189,21 @@ fun TransactionList(
         item {
             Text(
                 text = "TRANSACTION HISTORY",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                letterSpacing = 1.2.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
             )
         }
 
         if (transactions.isEmpty()) {
-            item { EmptyState() }
+            item { EmptyHistoryState() }
         } else {
             items(transactions, key = { it.id }) { txn ->
-                TransactionCard(txn = txn, navController = navController)
+                TransactionCard(txn = txn) {
+                    navController.navigate(Route.ViewExpense(txn.id))
+                }
             }
         }
     }
@@ -196,57 +212,73 @@ fun TransactionList(
 @Composable
 private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
     val netBalance = totalCredit - totalDebit
-    val positiveColor = Color(0xFF1B5E20)
-    val negativeColor = Color(0xFFB71C1C)
-    val cardBg = when {
-        netBalance > 0 -> Color(0xFFE8F5E9)
-        netBalance < 0 -> Color(0xFFFFEBEE)
-        else -> Color.Transparent
-    }
-    val borderColor = when {
-        netBalance > 0 -> Color(0xFFE8F5E9)
-        netBalance < 0 -> Color(0xFFFFEBEE)
-        else -> Color.Gray
+    val isPositive = netBalance > 0
+    val isSettled = netBalance == 0.0
+
+    val accentColor = when {
+        isPositive -> IncomeGreen
+        isSettled -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> ExpenseRed
     }
 
     Surface(
-        color = cardBg,
-        shape = RoundedCornerShape(28.dp),
         modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(
-            1.dp,
-            borderColor.copy(alpha = 0.3f)
-        )
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = if (netBalance >= 0) "YOU PAID" else "THEY PAID",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = borderColor.copy(alpha = 0.7f)
-            )
+            Surface(
+                shape = CircleShape,
+                color = accentColor.copy(alpha = 0.1f)
+            ) {
+                Text(
+                    text = if (isPositive) "YOU ARE OWED" else if (isSettled) "SETTLED" else "YOU OWE",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Black,
+                    color = accentColor,
+                    letterSpacing = 1.sp
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
             Text(
                 text = "₹${abs(netBalance).toInt()}",
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Black,
-                color = borderColor
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 56.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-2).sp
+                ),
+                color = accentColor
             )
 
-            // Helpful breakdown
-            Row(modifier = Modifier.padding(top = 8.dp)) {
-                Text(
-                    "Gave: ₹${totalCredit.toInt()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = positiveColor
+            Spacer(Modifier.height(32.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SmallBalanceChip(
+                    label = "YOU GAVE",
+                    amount = totalCredit,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    "Got: ₹${totalDebit.toInt()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = negativeColor
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+                SmallBalanceChip(
+                    label = "THEY GAVE",
+                    amount = totalDebit,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
@@ -254,67 +286,39 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
 }
 
 @Composable
-private fun EmptyState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text("📒", fontSize = 48.sp)
-        Text("No entries found", fontWeight = FontWeight.Bold)
-        Text("Tap the button below to add an entry.", style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-fun AddExpenseFAB(onClick: () -> Unit) {
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        containerColor = Color(0xFFFF9800), // High-visibility Saffron
-        contentColor = Color.White,
-        shape = RoundedCornerShape(16.dp),
-        elevation = FloatingActionButtonDefaults.elevation(6.dp)
-    ) {
-        Icon(Icons.Default.Add, null)
-        Spacer(Modifier.width(8.dp))
-        Text("ADD NEW ENTRY", fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-fun TransactionCard(txn: Transaction, navController: NavController) {
+fun TransactionCard(txn: Transaction, onClick: () -> Unit) {
     val isCredit = txn.direction == TransactionDirection.CREDIT
-    val accentColor = if (isCredit) Color(0xFF2E7D32) else Color(0xFFC62828)
+    val accentColor = if (isCredit) IncomeGreen else MaterialTheme.colorScheme.onBackground
 
     val formattedDate = Instant.ofEpochMilli(txn.timestamp)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+        .format(DateTimeFormatter.ofPattern("dd MMM, yyyy"))
 
     Surface(
-        onClick = { navController.navigate(Route.ViewExpense(txn.id)) },
-        shape = RoundedCornerShape(16.dp),
+        onClick = onClick,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Circle Icon Indicator
-            Surface(
-                shape = CircleShape,
-                color = accentColor.copy(alpha = 0.1f),
-                modifier = Modifier.size(44.dp)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isCredit) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                    imageVector = if (isCredit) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.padding(10.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -322,13 +326,15 @@ fun TransactionCard(txn: Transaction, navController: NavController) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = txn.description,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
+                    text = txn.description.ifBlank { "No Description" },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1
                 )
                 Text(
                     text = formattedDate,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -336,17 +342,74 @@ fun TransactionCard(txn: Transaction, navController: NavController) {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "₹${txn.amount.toInt()}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    ),
                     color = accentColor
                 )
-                Text(
-                    text = if (isCredit) "You Paid" else "They Paid",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accentColor.copy(alpha = 0.8f)
-                )
             }
+        }
+    }
+}
+
+@Composable
+fun SmallBalanceChip(label: String, amount: Double, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "₹${amount.toInt()}",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+            color = color
+        )
+    }
+}
+
+@Composable
+private fun EmptyHistoryState() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 48.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "No Transactions Yet",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Transactions you add with this person will appear here as a digital receipt.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

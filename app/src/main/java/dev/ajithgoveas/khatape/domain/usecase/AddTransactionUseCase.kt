@@ -3,9 +3,9 @@ package dev.ajithgoveas.khatape.domain.usecase
 import dev.ajithgoveas.khatape.data.local.entity.TransactionEntity
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
-import javax.inject.Inject
 
-class AddTransactionUseCase @Inject constructor(
+
+class AddTransactionUseCase (
     private val transactionRepository: TransactionRepository
 ) {
     suspend operator fun invoke(

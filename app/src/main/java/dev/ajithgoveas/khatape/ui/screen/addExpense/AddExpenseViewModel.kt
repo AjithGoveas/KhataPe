@@ -2,7 +2,7 @@ package dev.ajithgoveas.khatape.ui.screen.addExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
+
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
@@ -10,6 +10,7 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.domain.usecase.AddTransactionUseCase
 import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
 import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummaryByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.notification.ScheduleReminderUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+
 
 data class AddExpenseUiState(
     val friend: Friend? = null,
@@ -61,11 +62,12 @@ data class FormState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-class AddExpenseViewModel @Inject constructor(
+
+class AddExpenseViewModel (
     private val getFriendById: GetFriendByIdUseCase,
     private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
-    private val addTransaction: AddTransactionUseCase
+    private val addTransaction: AddTransactionUseCase,
+    private val scheduleReminderUseCase: ScheduleReminderUseCase
 ) : ViewModel() {
 
     private val friendId = MutableStateFlow<Long?>(null)
@@ -155,6 +157,12 @@ class AddExpenseViewModel @Inject constructor(
                     dueDate = state.dueDate,
                     timeStamp = state.timestamp
                 )
+
+                // Schedule reminder for transaction
+                if (state.dueDate != null) {
+                    scheduleReminderUseCase(txnId, state.dueDate)
+                }
+
                 _formState.update { it.copy(isSaving = false) }
                 _sideEffects.emit(AddExpenseSideEffect.SaveSuccess(friend.id))
             } catch (e: Exception) {
