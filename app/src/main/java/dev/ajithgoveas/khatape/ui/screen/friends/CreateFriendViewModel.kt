@@ -9,8 +9,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 
-
-class CreateFriendViewModel (
+class CreateFriendViewModel(
     private val createFriend: CreateFriendUseCase
 ) : ViewModel() {
 

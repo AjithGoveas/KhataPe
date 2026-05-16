@@ -63,7 +63,7 @@ data class FormState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 
-class AddExpenseViewModel (
+class AddExpenseViewModel(
     private val getFriendById: GetFriendByIdUseCase,
     private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
     private val addTransaction: AddTransactionUseCase,

@@ -47,20 +47,19 @@ fun KhataPeAppTopBar(
                     if (emoji != null) {
                         Text(
                             text = emoji,
-                            fontSize = 24.sp // Standardized emoji size
+                            fontSize = 24.sp
                         )
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(
                         text = title,
-                        // Premium fintech typography: large, ultra-bold, slightly squished letter spacing
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Black,
                             letterSpacing = (-0.5).sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 subtitle?.invoke()
@@ -72,19 +71,18 @@ fun KhataPeAppTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            // Keeps the background perfectly flat and solid, removing the M3 surface tint on scroll
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.background,
-            navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-            titleContentColor = MaterialTheme.colorScheme.onBackground,
-            actionIconContentColor = MaterialTheme.colorScheme.onBackground // Higher contrast for top actions
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = modifier
     )

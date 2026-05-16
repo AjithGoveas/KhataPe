@@ -24,11 +24,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +69,9 @@ import kotlin.math.abs
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FriendDetailScreen(
-    modifier: Modifier = Modifier,
     friendId: Long,
     navController: NavController,
+    modifier: Modifier = Modifier,
     viewModel: FriendDetailViewModel = koinViewModel()
 ) {
     LaunchedEffect(friendId) { viewModel.setFriendId(friendId) }
@@ -93,7 +91,7 @@ fun FriendDetailScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             KhataPeAppTopBar(
                 title = uiState.friend?.name ?: "Loading...",
@@ -125,24 +123,20 @@ fun FriendDetailScreen(
                 ExtendedFloatingActionButton(
                     onClick = { navController.navigate(Route.AddExpense(friendId = friendId)) },
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 4.dp,
-                        pressedElevation = 8.dp
-                    )
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Icon(Icons.Rounded.Add, "Add Entry")
                     Spacer(Modifier.width(8.dp))
-                    Text("NEW ENTRY", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                    Text("NEW ENTRY", fontWeight = FontWeight.Black)
                 }
             }
         },
         snackbarHost = { SnackbarHost(snackBarHostState) }
-    ) { innerPadding ->
+    ) { scaffoldPadding ->
         Box(
             modifier = Modifier
-                .padding(innerPadding)
+                .padding(top = scaffoldPadding.calculateTopPadding())
                 .fillMaxSize()
         ) {
             when {
@@ -155,7 +149,8 @@ fun FriendDetailScreen(
                     TransactionList(
                         summary = uiState.friendSummary,
                         transactions = uiState.transactions,
-                        navController = navController
+                        navController = navController,
+                        bottomPadding = scaffoldPadding.calculateBottomPadding()
                     )
                 }
             }
@@ -167,13 +162,14 @@ fun FriendDetailScreen(
 fun TransactionList(
     summary: FriendSummary?,
     transactions: List<Transaction>,
-    navController: NavController
+    navController: NavController,
+    bottomPadding: androidx.compose.ui.unit.Dp
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = 24.dp,
-            bottom = 120.dp,
+            bottom = bottomPadding + 100.dp,
             start = 24.dp,
             end = 24.dp
         ),
@@ -214,17 +210,13 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
     val netBalance = totalCredit - totalDebit
     val isPositive = netBalance > 0
     val isSettled = netBalance == 0.0
-
-    val accentColor = when {
-        isPositive -> IncomeGreen
-        isSettled -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> ExpenseRed
-    }
+    val accentColor =
+        if (isPositive) IncomeGreen else if (isSettled) MaterialTheme.colorScheme.onSurfaceVariant else ExpenseRed
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
@@ -233,7 +225,7 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = accentColor.copy(alpha = 0.1f)
+                color = MaterialTheme.colorScheme.surface
             ) {
                 Text(
                     text = if (isPositive) "YOU ARE OWED" else if (isSettled) "SETTLED" else "YOU OWE",
@@ -244,9 +236,7 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
                     letterSpacing = 1.sp
                 )
             }
-
             Spacer(Modifier.height(24.dp))
-
             Text(
                 text = "₹${abs(netBalance).toInt()}",
                 style = MaterialTheme.typography.displayLarge.copy(
@@ -254,32 +244,22 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-2).sp
                 ),
-                color = accentColor
+                color = if (isSettled) MaterialTheme.colorScheme.onSurface else accentColor
             )
-
             Spacer(Modifier.height(32.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SmallBalanceChip(
-                    label = "YOU GAVE",
-                    amount = totalCredit,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                SmallBalanceChip(label = "YOU GAVE", amount = totalCredit, color = IncomeGreen)
                 Box(
                     modifier = Modifier
                         .height(30.dp)
                         .width(1.dp)
                         .background(MaterialTheme.colorScheme.outline)
                 )
-                SmallBalanceChip(
-                    label = "THEY GAVE",
-                    amount = totalDebit,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                SmallBalanceChip(label = "THEY GAVE", amount = totalDebit, color = ExpenseRed)
             }
         }
     }
@@ -288,8 +268,6 @@ private fun BalanceSummaryHeader(totalCredit: Double, totalDebit: Double) {
 @Composable
 fun TransactionCard(txn: Transaction, onClick: () -> Unit) {
     val isCredit = txn.direction == TransactionDirection.CREDIT
-    val accentColor = if (isCredit) IncomeGreen else MaterialTheme.colorScheme.onBackground
-
     val formattedDate = Instant.ofEpochMilli(txn.timestamp)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("dd MMM, yyyy"))
@@ -317,19 +295,17 @@ fun TransactionCard(txn: Transaction, onClick: () -> Unit) {
                 Icon(
                     imageVector = if (isCredit) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = if (isCredit) IncomeGreen else ExpenseRed,
                     modifier = Modifier.size(24.dp)
                 )
             }
-
             Spacer(Modifier.width(16.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = txn.description.ifBlank { "No Description" },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
                 Text(
@@ -338,17 +314,11 @@ fun TransactionCard(txn: Transaction, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "₹${txn.amount.toInt()}",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = accentColor
-                )
-            }
+            Text(
+                text = "₹${txn.amount.toInt()}",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -360,8 +330,7 @@ fun SmallBalanceChip(label: String, amount: Double, color: Color) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -378,8 +347,7 @@ private fun EmptyHistoryState() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(
             modifier = Modifier
@@ -391,21 +359,26 @@ private fun EmptyHistoryState() {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                Icon(
+                    Icons.AutoMirrored.Rounded.ReceiptLong,
+                    null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(32.dp)
+                )
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "No Transactions Yet",
+                "No Transactions Yet",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Transactions you add with this person will appear here as a digital receipt.",
+                "Transactions you add with this person will appear here.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

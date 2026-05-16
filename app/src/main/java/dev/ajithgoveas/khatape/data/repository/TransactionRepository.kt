@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
 
-class TransactionRepository (
+class TransactionRepository(
     private val transactionDao: TransactionDao
 ) {
     // CREATE: Adds a new transaction.
@@ -26,8 +26,12 @@ class TransactionRepository (
     // READ: Gets all transactions.
     fun getAllTransactions(): Flow<List<TransactionEntity>> = transactionDao.getAllTransactions()
 
+    // READ: Gets all transactions since a specific timestamp.
+    fun getAllTransactionsSince(since: Long): Flow<List<TransactionEntity>> =
+        transactionDao.getAllTransactionsSince(since)
+
     // READ: Gets all due transactions for a specific friend.
-    suspend fun getUpcomingTransactionsWithFriend(daysAhead: Int): Flow<List<TransactionEntity>> {
+    fun getUpcomingTransactionsWithFriend(daysAhead: Int): Flow<List<TransactionEntity>> {
         val now = System.currentTimeMillis()
         val end = now + TimeUnit.DAYS.toMillis(daysAhead.toLong())
         return transactionDao.getTransactionsWithFriendByDueDateRange(now, end)

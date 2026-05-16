@@ -16,104 +16,102 @@ val provider = GoogleFont.Provider(
 )
 
 val UrbanistFontFamily = FontFamily(
-    Font(
-        googleFont = GoogleFont("Urbanist"),
-        fontProvider = provider,
-        weight = FontWeight.Normal
-    ),
-    Font(
-        googleFont = GoogleFont("Urbanist"),
-        fontProvider = provider,
-        weight = FontWeight.Medium
-    ),
+    Font(googleFont = GoogleFont("Urbanist"), fontProvider = provider, weight = FontWeight.Normal),
+    Font(googleFont = GoogleFont("Urbanist"), fontProvider = provider, weight = FontWeight.Medium),
     Font(
         googleFont = GoogleFont("Urbanist"),
         fontProvider = provider,
         weight = FontWeight.SemiBold
     ),
+    Font(googleFont = GoogleFont("Urbanist"), fontProvider = provider, weight = FontWeight.Bold),
     Font(
         googleFont = GoogleFont("Urbanist"),
         fontProvider = provider,
-        weight = FontWeight.Bold
-    ),
-    Font(
-        googleFont = GoogleFont("Urbanist"),
-        fontProvider = provider,
-        weight = FontWeight.ExtraBold
-    )
+        weight = FontWeight.Black
+    ) // Upgraded ExtraBold to Black for maximum impact
 )
 
 val baseline = Typography()
 
 val AppTypography = Typography(
+    // MASSIVE NUMBERS (Balances) - Tightly tracked
     displayLarge = baseline.displayLarge.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.ExtraBold
+        fontWeight = FontWeight.Black,
+        fontSize = 48.sp,
+        letterSpacing = (-1.5).sp
     ),
     displayMedium = baseline.displayMedium.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Black,
+        fontSize = 36.sp,
+        letterSpacing = (-1).sp
     ),
     displaySmall = baseline.displaySmall.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Black,
+        fontSize = 28.sp,
+        letterSpacing = (-0.5).sp
     ),
-    headlineLarge = baseline.headlineLarge.copy(
-        fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Bold
-    ),
+
+    // HEADERS (Screen Titles)
     headlineMedium = baseline.headlineMedium.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.Black,
+        fontSize = 26.sp,
+        letterSpacing = (-0.5).sp
     ),
-    headlineSmall = baseline.headlineSmall.copy(
-        fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.SemiBold
-    ),
+
+    // LIST ITEMS (Transaction Names, Friends)
     titleLarge = baseline.titleLarge.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp
+        fontWeight = FontWeight.Black,
+        fontSize = 20.sp,
+        letterSpacing = (-0.25).sp
     ),
     titleMedium = baseline.titleMedium.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp
     ),
-    titleSmall = baseline.titleSmall.copy(
-        fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Medium
-    ),
+
+    // BODY TEXT
     bodyLarge = baseline.bodyLarge.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Normal
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp
     ),
     bodyMedium = baseline.bodyMedium.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Normal
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp
     ),
-    bodySmall = baseline.bodySmall.copy(
-        fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Normal
-    ),
+
+    // LABELS (Tags, Small Caps, Dates) - Widely tracked
     labelLarge = baseline.labelLarge.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        letterSpacing = 0.5.sp
     ),
     labelMedium = baseline.labelMedium.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp,
+        letterSpacing = 0.5.sp
     ),
     labelSmall = baseline.labelSmall.copy(
         fontFamily = UrbanistFontFamily,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.sp,
+        letterSpacing = 0.5.sp
     ),
 )
 
-// Custom styles for specific elements
+// Reusable custom style specifically for large currency inputs/displays
 val CurrencyStyle = TextStyle(
     fontFamily = UrbanistFontFamily,
-    fontWeight = FontWeight.ExtraBold,
-    fontSize = 32.sp,
-    lineHeight = 40.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Black,
+    fontSize = 40.sp,
+    letterSpacing = (-1.5).sp
 )

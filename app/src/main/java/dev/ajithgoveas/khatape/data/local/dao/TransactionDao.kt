@@ -25,6 +25,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions")
     fun getAllTransactions(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE timestamp >= :since")
+    fun getAllTransactionsSince(since: Long): Flow<List<TransactionEntity>>
+
     @Query("UPDATE transactions SET isSettled = 1 WHERE id = :id")
     suspend fun markSettled(id: Long): Int
 

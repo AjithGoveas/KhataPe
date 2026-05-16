@@ -73,7 +73,10 @@ fun CreateKhataDialog(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline
+                )
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -190,7 +193,9 @@ fun CreateKhataDialog(
                                 containerColor = PrimaryBrand,
                                 contentColor = Color.White
                             ),
-                            modifier = Modifier.height(48.dp).padding(horizontal = 8.dp)
+                            modifier = Modifier
+                                .height(48.dp)
+                                .padding(horizontal = 8.dp)
                         ) {
                             Text("CREATE", fontWeight = FontWeight.Black)
                         }

@@ -7,6 +7,7 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import java.util.Calendar
 
 import kotlin.math.abs
 
@@ -15,14 +16,15 @@ data class DistributionResult(
     val receivableDistribution: List<PieChartData>
 )
 
-// GetDistributionUseCase.kt
-class GetDistributionUseCase (
+class GetDistributionUseCase(
     private val transactionRepository: TransactionRepository,
     private val friendRepository: FriendRepository
 ) {
-    operator fun invoke(): Flow<DistributionResult> {
+    operator fun invoke(timeframeIndex: Int): Flow<DistributionResult> {
+        val since = calculateSinceTimestamp(timeframeIndex)
+
         return combine(
-            transactionRepository.getAllTransactions(),
+            transactionRepository.getAllTransactionsSince(since),
             friendRepository.getAllFriends()
         ) { transactions, friends ->
             val friendNames = friends.associate { it.id to it.name }
@@ -57,7 +59,6 @@ class GetDistributionUseCase (
         }
     }
 
-    // Helper to keep the code DRY (Don't Repeat Yourself)
     private fun formatToPieData(
         rawList: List<Pair<String, Double>>,
         colors: List<Color>,
@@ -76,5 +77,17 @@ class GetDistributionUseCase (
             val otherSum = rawList.drop(limit).sumOf { it.second }
             topSlices + PieChartData(otherSum, Color.Gray, "Others")
         }
+    }
+
+    private fun calculateSinceTimestamp(index: Int): Long {
+        val calendar = Calendar.getInstance()
+        when (index) {
+            0 -> calendar.add(Calendar.DAY_OF_YEAR, -7) // Week
+            1 -> calendar.add(Calendar.MONTH, -1)      // Month
+            2 -> calendar.add(Calendar.MONTH, -6)      // 6 Months
+            3 -> calendar.add(Calendar.YEAR, -1)       // Year
+            else -> return 0L // All time
+        }
+        return calendar.timeInMillis
     }
 }

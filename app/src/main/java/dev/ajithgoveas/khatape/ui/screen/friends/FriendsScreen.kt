@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +61,7 @@ import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
 import dev.ajithgoveas.khatape.ui.components.KhataPeAppTopBar
+import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.navigation.Route
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
 import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
@@ -89,9 +89,7 @@ fun FriendsScreen(
         createFriendViewModel.sideEffects.collect { effect ->
             when (effect) {
                 is CreateFriendSideEffect.FriendCreated -> navController.navigate(
-                    Route.FriendDetail(
-                        effect.id
-                    )
+                    Route.FriendDetail(effect.id)
                 )
 
                 is CreateFriendSideEffect.ShowError -> snackBarHostState.showSnackbar(effect.message)
@@ -117,7 +115,10 @@ fun FriendsScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
+        bottomBar = {
+            BottomNavigationBar(navController)
+        },
         topBar = {
             KhataPeAppTopBar(
                 title = "Customers",
@@ -133,7 +134,7 @@ fun FriendsScreen(
                     IconButton(onClick = { showMenu = true }) {
                         Icon(
                             Icons.Rounded.FilterList,
-                            tint = MaterialTheme.colorScheme.onBackground,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             contentDescription = "Filter"
                         )
                     }
@@ -147,29 +148,24 @@ fun FriendsScreen(
             )
         },
         floatingActionButton = {
-            // Updated to a sleek premium pill shape
             ExtendedFloatingActionButton(
                 onClick = { showDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(24.dp),
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 4.dp,
-                    pressedElevation = 8.dp
-                )
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(24.dp)
             ) {
                 Icon(Icons.Rounded.PersonAdd, null)
                 Spacer(Modifier.width(8.dp))
-                Text("ADD FRIEND", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                Text("ADD FRIEND", fontWeight = FontWeight.Black)
             }
         },
         snackbarHost = { SnackbarHost(snackBarHostState) }
-    ) { innerPadding ->
+    ) { scaffoldPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 24.dp,
-                bottom = 120.dp, // Clears the custom central FAB nav bar
+                top = scaffoldPadding.calculateTopPadding() + 24.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 100.dp,
                 start = 24.dp,
                 end = 24.dp
             ),
@@ -216,7 +212,7 @@ fun KhataOverviewStrip(summaries: List<FriendSummary>) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
@@ -263,11 +259,8 @@ private fun BalanceItem(label: String, amount: Double, color: Color) {
 @Composable
 fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
     val netBalance = summary.totalCredit - summary.totalDebit
-    val accentColor = when {
-        netBalance > 0 -> IncomeGreen
-        netBalance < 0 -> MaterialTheme.colorScheme.onBackground // Black/White for debt per premium design specs
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val accentColor =
+        if (netBalance > 0) IncomeGreen else if (netBalance < 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
         onClick = onClick,
@@ -294,7 +287,7 @@ fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
                     text = summary.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (netBalance > 0) "Owes you" else if (netBalance < 0) "You owe" else "Settled",
@@ -304,16 +297,14 @@ fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
             }
 
             if (netBalance != 0.0) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "₹${abs(netBalance).toInt()}",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.5).sp
-                        ),
-                        color = accentColor
-                    )
-                }
+                Text(
+                    text = "₹${abs(netBalance).toInt()}",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = accentColor
+                )
             } else {
                 Icon(
                     Icons.Rounded.CheckCircle,
@@ -333,8 +324,7 @@ private fun EmptyState() {
             .fillMaxWidth()
             .padding(top = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(
             modifier = Modifier
@@ -346,26 +336,26 @@ private fun EmptyState() {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Rounded.Group,
-                    contentDescription = null,
+                    null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(32.dp)
                 )
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "No Contacts Yet",
+                "No Contacts Yet",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Add a customer to start tracking your shared expenses and splits.",
+                "Add a customer to start tracking your shared expenses.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -387,15 +377,14 @@ private fun FriendsActionMenu(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .padding(4.dp) // Subtle internal padding for the menu
+            .padding(4.dp)
     ) {
         DropdownMenuItem(
             text = {
                 Text(
                     "Name (A-Z)",
-                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             onClick = { onSortChange(FriendSort.NAME); onDismiss() },
@@ -403,7 +392,7 @@ private fun FriendsActionMenu(
                 Icon(
                     Icons.Rounded.SortByAlpha,
                     null,
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
         )
@@ -411,9 +400,8 @@ private fun FriendsActionMenu(
             text = {
                 Text(
                     "Only Pending",
-                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             onClick = { onFilterChange(FriendFilter.PENDING); onDismiss() },
@@ -421,7 +409,7 @@ private fun FriendsActionMenu(
                 Icon(
                     Icons.Rounded.PendingActions,
                     null,
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
         )
@@ -433,9 +421,8 @@ private fun FriendsActionMenu(
             text = {
                 Text(
                     "Show All",
-                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             onClick = { onFilterChange(FriendFilter.ALL); onDismiss() },
@@ -443,7 +430,7 @@ private fun FriendsActionMenu(
                 Icon(
                     Icons.Rounded.ClearAll,
                     null,
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
         )

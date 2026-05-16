@@ -15,20 +15,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.ajithgoveas.khatape.ui.theme.PrimaryBrand
 
 @Composable
 fun AvatarIcon(
     name: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = PrimaryBrand
+    containerColor: Color? = null
 ) {
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val finalContainerColor = containerColor ?: MaterialTheme.colorScheme.primary
+    val contentColor =
+        if (containerColor == null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
 
     val gradient = Brush.linearGradient(
         colors = listOf(
-            containerColor,
-            containerColor.copy(alpha = 0.8f)
+            finalContainerColor,
+            finalContainerColor.copy(alpha = 0.8f)
         )
     )
 
@@ -45,7 +47,7 @@ fun AvatarIcon(
                 fontWeight = FontWeight.Black,
                 letterSpacing = 0.sp
             ),
-            color = Color.White
+            color = contentColor
         )
     }
 }

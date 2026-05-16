@@ -8,16 +8,19 @@ import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 import kotlin.math.absoluteValue
 
-class GetNetWorthTrendUseCase (
+class GetNetWorthTrendUseCase(
     private val transactionRepository: TransactionRepository
 ) {
-    operator fun invoke(): Flow<TrendResult> {
-        return transactionRepository.getAllTransactions().map { transactions ->
+    operator fun invoke(timeframeIndex: Int): Flow<TrendResult> {
+        val since = calculateSinceTimestamp(timeframeIndex)
+
+        return transactionRepository.getAllTransactionsSince(since).map { transactions ->
             if (transactions.isEmpty()) return@map TrendResult.Empty
 
             val sorted = transactions.sortedBy { it.timestamp }
@@ -36,17 +39,21 @@ class GetNetWorthTrendUseCase (
                 ChartPoint(value = runningBalance, label = dateLabel)
             }
 
-            // 1. Take last 10 points
-            // 2. Map to a new list where negative values are coerced to 0.0
-//            val recentPoints = allPoints.takeLast(10).map { point ->
-//                point.copy(value = point.value.coerceAtLeast(0.0))
-//            }
-            val recentPoints = allPoints.takeLast(10)
+            // For trend, we show more points if timeframe is larger
+            val pointsToTake = when (timeframeIndex) {
+                0 -> 7
+                1 -> 15
+                2 -> 30
+                3 -> 50
+                else -> 10
+            }
+
+            val recentPoints = allPoints.takeLast(pointsToTake)
 
             TrendResult.Success(
                 lineParameters = LineParameters(
                     label = "Net Balance",
-                    data = recentPoints.map { it.value.absoluteValue }, // Now this is a List<Double>
+                    data = recentPoints.map { it.value.absoluteValue },
                     lineColor = Color(0xFF6C3428),
                     lineType = LineType.CURVED_LINE,
                     lineShadow = true
@@ -54,6 +61,18 @@ class GetNetWorthTrendUseCase (
                 labels = recentPoints.map { it.label }
             )
         }
+    }
+
+    private fun calculateSinceTimestamp(index: Int): Long {
+        val calendar = Calendar.getInstance()
+        when (index) {
+            0 -> calendar.add(Calendar.DAY_OF_YEAR, -7) // Week
+            1 -> calendar.add(Calendar.MONTH, -1)      // Month
+            2 -> calendar.add(Calendar.MONTH, -6)      // 6 Months
+            3 -> calendar.add(Calendar.YEAR, -1)       // Year
+            else -> return 0L // All time
+        }
+        return calendar.timeInMillis
     }
 }
 

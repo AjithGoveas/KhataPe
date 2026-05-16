@@ -24,11 +24,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         when (action) {
             ACTION_SNOOZE -> {
-                val snoozeMillis = intent.getLongExtra(EXTRA_SNOOZE_MILLIS, TimeUnit.MINUTES.toMillis(15))
+                val snoozeMillis =
+                    intent.getLongExtra(EXTRA_SNOOZE_MILLIS, TimeUnit.MINUTES.toMillis(15))
                 // schedule new work with snoozeMillis
                 scheduleWork(context, txnId, snoozeMillis)
                 Log.d("NotificationActionReceiver", "Snooze txn=$txnId for $snoozeMillis ms")
             }
+
             ACTION_MARK_PAID -> {
                 // Enqueue a Hilt worker to mark the transaction settled (so we don't rely on DI in receiver)
                 CoroutineScope(Dispatchers.Default).launch {
@@ -46,7 +48,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
             .addTag("due_notification")
             .build()
         val uniqueName = "txn_reminder_$txnId"
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun scheduleSettleWorker(context: Context, txnId: Long) {
@@ -56,7 +59,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
             .addTag("settle_transaction")
             .build()
         val uniqueName = "settle_txn_$txnId"
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
 
         // Also cancel the reminder work
         val reminderUnique = "txn_reminder_$txnId"

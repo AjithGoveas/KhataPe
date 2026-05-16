@@ -3,17 +3,34 @@ package dev.ajithgoveas.khatape.di
 import androidx.room.Room
 import androidx.work.WorkManager
 import dev.ajithgoveas.khatape.data.local.AppDatabase
-import dev.ajithgoveas.khatape.data.local.ThemePreferenceManager
+import dev.ajithgoveas.khatape.data.local.PreferenceManager
 import dev.ajithgoveas.khatape.data.repository.FriendRepository
 import dev.ajithgoveas.khatape.data.repository.FriendSummaryRepository
 import dev.ajithgoveas.khatape.data.repository.ReminderRepositoryImpl
+import dev.ajithgoveas.khatape.data.repository.SettingsRepository
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.data.worker.DueSummaryWorker
 import dev.ajithgoveas.khatape.data.worker.ReminderWorker
 import dev.ajithgoveas.khatape.data.worker.SettleTransactionWorker
 import dev.ajithgoveas.khatape.domain.repository.ReminderRepository
-import dev.ajithgoveas.khatape.domain.usecase.*
-import dev.ajithgoveas.khatape.domain.usecase.analytics.*
+import dev.ajithgoveas.khatape.domain.usecase.AddTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.CreateFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.DeleteAllUseCase
+import dev.ajithgoveas.khatape.domain.usecase.DeleteFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.DeleteTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummariesUseCase
+import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummaryByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.GetTransactionByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.GetTransactionsForFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.SettleTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.UpdateTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetBalanceOverviewUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetCashFlowHistoryUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetDistributionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetNetWorthTrendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetUserBudgetUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetWeeklyFlowUseCase
 import dev.ajithgoveas.khatape.domain.usecase.notification.ScheduleReminderUseCase
 import dev.ajithgoveas.khatape.ui.screen.addExpense.AddExpenseViewModel
 import dev.ajithgoveas.khatape.ui.screen.analytics.AnalyticsViewModel
@@ -40,7 +57,7 @@ val appModule = module {
             AppDatabase::class.java,
             "khatape.db"
         )
-            .fallbackToDestructiveMigration()
+            .fallbackToDestructiveMigration(false)
             .build()
     }
 
@@ -50,7 +67,8 @@ val appModule = module {
     single { get<AppDatabase>().friendSummaryDao() }
 
     // Repositories & Preferences
-    singleOf(::ThemePreferenceManager)
+    singleOf(::PreferenceManager)
+    singleOf(::SettingsRepository)
     singleOf(::FriendRepository)
     singleOf(::TransactionRepository)
     singleOf(::FriendSummaryRepository)
@@ -76,7 +94,9 @@ val appModule = module {
     factoryOf(::GetDistributionUseCase)
     factoryOf(::GetNetWorthTrendUseCase)
     factoryOf(::GetWeeklyFlowUseCase)
+    factoryOf(::GetCashFlowHistoryUseCase)
     factoryOf(::ScheduleReminderUseCase)
+    factoryOf(::GetUserBudgetUseCase)
 
     // ViewModels
     viewModelOf(::DashboardViewModel)

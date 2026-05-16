@@ -44,7 +44,7 @@ fun AnalyticsCard(
             amount = theyPaidAmount,
             trendText = "+12.8% increase",
             trendIsPositive = true,
-            backgroundColor = Color(0xFFEFF1FA) // Very soft blue/purple
+            backgroundColor = MaterialTheme.colorScheme.surfaceVariant
         )
 
         // Right Card - "Expense"
@@ -54,7 +54,7 @@ fun AnalyticsCard(
             amount = youPaidAmount,
             trendText = "-8.2% decrease",
             trendIsPositive = false,
-            backgroundColor = Color(0xFFF7EEFA) // Very soft pink/purple
+            backgroundColor = MaterialTheme.colorScheme.surfaceVariant
         )
     }
 }
@@ -69,12 +69,11 @@ private fun SummaryMetricCard(
     backgroundColor: Color
 ) {
     val trendColor = if (trendIsPositive) IncomeGreen else ExpenseRed
-    // Using angled arrows matching the design's "received" and "sent" aesthetics
     val trendIcon =
         if (trendIsPositive) Icons.AutoMirrored.Rounded.CallReceived else Icons.AutoMirrored.Rounded.CallMade
 
     Surface(
-        modifier = modifier.height(110.dp), // Slightly taller to match design proportions
+        modifier = modifier.height(110.dp),
         shape = RoundedCornerShape(24.dp),
         color = backgroundColor
     ) {
@@ -87,7 +86,7 @@ private fun SummaryMetricCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF5A5A72),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
 
@@ -104,13 +103,13 @@ private fun SummaryMetricCard(
                             fontWeight = FontWeight.Black,
                             letterSpacing = (-1).sp
                         ),
-                        color = Color(0xFF1E1E2D)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = trendText,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = Color(0xFF8888A0),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

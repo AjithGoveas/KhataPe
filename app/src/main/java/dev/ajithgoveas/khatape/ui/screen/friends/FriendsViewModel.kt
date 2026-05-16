@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 
-
-class FriendsViewModel (
+class FriendsViewModel(
     getFriendSummaries: GetFriendSummariesUseCase
 ) : ViewModel() {
 

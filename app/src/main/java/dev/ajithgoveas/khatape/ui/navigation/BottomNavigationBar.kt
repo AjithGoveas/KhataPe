@@ -3,7 +3,17 @@ package dev.ajithgoveas.khatape.ui.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -12,7 +22,10 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.StackedBarChart
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,15 +52,20 @@ fun BottomNavigationBar(navController: NavController) {
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
-            .padding(24.dp), // Floats it off the bottom and sides
+            .padding(24.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // Pure White Surface guarantees no purple M3 surface tint
         Surface(
-            modifier = Modifier.fillMaxWidth().height(72.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp),
             shape = RoundedCornerShape(36.dp),
-            color = Color.White,
-            shadowElevation = 16.dp
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 16.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            )
         ) {
             Row(
                 modifier = Modifier
@@ -62,7 +80,9 @@ fun BottomNavigationBar(navController: NavController) {
                     isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.DashboardGraph::class) } == true,
                     onClick = {
                         navController.navigate(Route.DashboardGraph) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
                             launchSingleTop = true
                             restoreState = true
                         }
@@ -75,14 +95,16 @@ fun BottomNavigationBar(navController: NavController) {
                     isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.AnalyticsGraph::class) } == true,
                     onClick = {
                         navController.navigate(Route.AnalyticsGraph) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
                             launchSingleTop = true
                             restoreState = true
                         }
                     }
                 )
 
-                // Central Floating Action Button perfectly centered
+                // Central Floating Action Button
                 Box(
                     modifier = Modifier
                         .size(56.dp)
@@ -90,7 +112,9 @@ fun BottomNavigationBar(navController: NavController) {
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable {
                             navController.navigate(Route.FriendsGraph) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
                                 launchSingleTop = true
                                 restoreState = true
                             }
@@ -100,7 +124,7 @@ fun BottomNavigationBar(navController: NavController) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = "Add Expense",
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -111,7 +135,9 @@ fun BottomNavigationBar(navController: NavController) {
                     isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.FriendsGraph::class) } == true,
                     onClick = {
                         navController.navigate(Route.FriendsGraph) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
                             launchSingleTop = true
                             restoreState = true
                         }
@@ -124,7 +150,9 @@ fun BottomNavigationBar(navController: NavController) {
                     isSelected = currentDestination?.hierarchy?.any { it.hasRoute(Route.SettingsGraph::class) } == true,
                     onClick = {
                         navController.navigate(Route.SettingsGraph) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
                             launchSingleTop = true
                             restoreState = true
                         }
@@ -142,7 +170,8 @@ private fun RowScope.NavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val color = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF8888A0)
+    val color =
+        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier = Modifier

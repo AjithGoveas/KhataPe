@@ -2,31 +2,34 @@ package dev.ajithgoveas.khatape.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Brand Colors (From Design)
-val PrimaryBrand = Color(0xFF5E5CE6) // Vibrant Indigo/Purple
-val PrimaryBrandVariant = Color(0xFF4B49B8)
+// --- CORE BRAND ---
+val PrimaryBrand = Color(0xFF6366F1) // Vibrant Indigo (Matches the premium tags)
+val PrimaryBrandVariant = Color(0xFF4F46E5)
 
-// Minimalist Dark Theme Colors
-val BackgroundDark = Color(0xFF000000) // Pure black for AMOLED/Minimalist feel
-val SurfaceDark = Color(0xFF1C1C1E)    // Elevated dark gray
-val OutlineDark = Color(0xFF2C2C2E)    // Subtle borders
+// --- MINIMALIST DARK THEME ---
+val AppDarkBackground = Color(0xFF141416) // Premium deep black (Used for top headers)
+val SurfaceDark = AppDarkBackground       // Elevated dark gray (Used for icons/search on dark bg)
+val OutlineDark = Color(0xFF2C2C35)       // Subtle borders
 
-// Minimalist Light Theme Colors
-val BackgroundLight = Color(0xFFF2F2F7) // Very light gray, typical of clean iOS/Android modern apps
-val SurfaceLight = Color(0xFFFFFFFF)    // Pure white cards
-val OutlineLight = Color(0xFFE5E5EA)
+// --- MINIMALIST LIGHT THEME ---
+val AppLightBackground = Color(0xFFF8F9FE)   // Very cool, ultra-light gray/blue
+val SurfaceLight = Color.White     // Pure white cards
+val OutlineLight = Color(0xFFF0F0F5)      // Extremely subtle borders
 
-// Semantic Colors (From Design)
-val IncomeGreen = Color(0xFF34C759)
-val ExpenseRed = Color(0xFFFF3B30)
+// --- SEMANTIC COLORS ---
+val IncomeGreen = Color(0xFF10B981)       // Modern vibrant teal/green
+val ExpenseRed = Color(0xFFFB7185)        // Modern soft coral/red
+val WarningAmber = Color(0xFFF59E0B)
 
-// Text Colors
-val TextHighDark = Color(0xFFFFFFFF)
-val TextMediumDark = Color(0xFFEBEBF5)
-val TextLowDark = Color(0xFF8E8E93)
+// --- TEXT COLORS ---
+val TextHighDark = Color.White
+val TextMediumDark = Color(0xFF8888A0)    // Soft lavender-grey text
 
-val TextHighLight = Color(0xFF000000)
-val TextMediumLight = Color(0xFF3C3C43)
-val TextLowLight = Color(0xFF8E8E93)
+val TextHighLight = Color(0xFF1E1E2D)     // Deep ink-black for high contrast
+val TextMediumLight = Color(0xFF8888A0)
 
-val AppDarkBackground = Color(0xFF141416)
+// --- CUSTOM SOFT BACKGROUNDS (For Tags & Analytics) ---
+val SoftPurpleContainer = Color(0xFFF4F0FE)
+val SoftPurpleContent = Color(0xFF7B68EE)
+val SoftBlueContainer = Color(0xFFEFF1FA)
+val SoftGreyContainer = Color(0xFFF5F5F9)

@@ -44,7 +44,7 @@ sealed class FriendDetailSideEffect {
 }
 
 
-class FriendDetailViewModel (
+class FriendDetailViewModel(
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
     private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
     private val getTransactionsForFriend: GetTransactionsForFriendUseCase,

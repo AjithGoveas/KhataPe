@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
@@ -45,7 +46,7 @@ import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendP
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.LineChart
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineParameters
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineType
-import dev.ajithgoveas.khatape.ui.theme.AppDarkBackground
+import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
 import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 import org.koin.androidx.compose.koinViewModel
@@ -56,6 +57,7 @@ import kotlin.math.abs
 
 @Composable
 fun DashboardScreen(
+    navController: NavController,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
     onCustomerClick: (Long) -> Unit = {}
@@ -73,193 +75,201 @@ fun DashboardScreen(
     }
     val (totalReceivable, totalPayable, netBalance) = balanceState
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.White), // Base is white
-        contentPadding = PaddingValues(bottom = 120.dp)
-    ) {
-        // --- TOP DARK SECTION ---
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AppDarkBackground)
-                    .padding(top = 48.dp, start = 24.dp, end = 24.dp)
-            ) {
-                // Header Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        bottomBar = {
+            BottomNavigationBar(navController)
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface),
+            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 24.dp)
+        ) {
+            // --- TOP HEADER SECTION ---
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(top = innerPadding.calculateTopPadding() + 24.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AvatarIcon(name = "Ajith", containerColor = Color(0xFF2C2C35))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Hello, Good morning",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF8888A0)
-                            )
-                            Text(
-                                text = "Ajith Goveas",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White
-                            )
+                    // Header Row & Balance (Grouped with standard padding)
+                    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AvatarIcon(
+                                    name = "Ajith",
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Hello, Good morning",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Ajith Goveas",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Search",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        Text(
+                            text = "Available balance",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "₹${"%,.0f".format(abs(netBalance))}",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-1.5).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
                     }
 
-                    // Search Icon
+                    Spacer(modifier = Modifier.height(32.dp))
+
+                    // --- IMMERSIVE LINE CHART (Stretches Wider) ---
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF232329)),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(180.dp) // Slightly taller for better visualization
+                            .padding(horizontal = 8.dp) // Minimal horizontal padding for immersive effect
+                    ) {
+                        LineChart(
+                            linesParameters = listOf(
+                                LineParameters(
+                                    label = "Trend",
+                                    data = listOf(15.0, 28.0, 12.0, 52.0, 18.0, 38.0, 32.0),
+                                    lineColor = MaterialTheme.colorScheme.primary,
+                                    lineType = LineType.CURVED_LINE,
+                                    lineShadow = true
+                                )
+                            ),
+                            xAxisData = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                            isGrid = false,
+                            showYAxis = false,
+                            showXAxis = true,
+                            legendPosition = LegendPosition.DISAPPEAR,
+                            xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        )
+                    }
+
+                    // Chart Info Text (Back to standard padding)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
                     ) {
                         Icon(
-                            Icons.Rounded.Search,
-                            contentDescription = "Search",
-                            tint = Color.White
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Graph representing stats past one week",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Available Balance
-                Text(
-                    text = "Available balance",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF8888A0)
-                )
-                Text(
-                    text = "₹${"%,.0f".format(abs(netBalance))}",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-1.5).sp
-                    ),
-                    color = Color.White
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Line Chart
+            // --- BRIDGING SECTION ---
+            item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .background(MaterialTheme.colorScheme.background)
                 ) {
-                    LineChart(
-                        linesParameters = listOf(
-                            LineParameters(
-                                label = "Trend",
-                                data = listOf(10.0, 25.0, 15.0, 45.0, 20.0, 35.0, 30.0),
-                                lineColor = Color.White,
-                                lineType = LineType.CURVED_LINE,
-                                lineShadow = true
-                            )
-                        ),
-                        xAxisData = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
-                        isGrid = false,
-                        showYAxis = false,
-                        showXAxis = true,
-                        legendPosition = LegendPosition.DISAPPEAR,
-                        xAxisStyle = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFF8888A0),
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 65.dp),
+                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Spacer(modifier = Modifier.height(65.dp + 8.dp))
+                    }
 
-                // Chart Info Text
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = Color(0xFF8888A0),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Graph representing stats past one week",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF8888A0)
+                    AnalyticsCard(
+                        youPaidAmount = totalPayable.toInt(),
+                        theyPaidAmount = totalReceivable.toInt(),
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
             }
-        }
 
-        // --- BRIDGING SECTION (The Overlapping Cards) ---
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AppDarkBackground)
-            ) {
-                // The massive rounded white corners of the bottom section
-                Surface(
+            // --- RECENT TRANSACTIONS ---
+            item {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 65.dp), // Card height is 130dp, so 65dp is exactly halfway
-                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    color = Color.White
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // FIX: Reduced spacer height so it wraps perfectly to the bottom of the card
-                    // 65.dp covers the bottom half of the 130dp card, + 8.dp for a tiny bottom margin
-                    Spacer(modifier = Modifier.height(65.dp + 8.dp))
+                    Text(
+                        text = "Recent Transactions",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "see all",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { /* Handle click */ }
+                    )
                 }
-
-                AnalyticsCard(
-                    youPaidAmount = totalPayable.toInt(),
-                    theyPaidAmount = totalReceivable.toInt(),
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
             }
-        }
 
-        // --- RECENT TRANSACTIONS HEADER ---
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    // FIX: Reduced top padding from 24.dp to 8.dp to bring the text closer to the cards
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recent Transactions",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF1E1E2D)
-                )
-                Text(
-                    text = "see all",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF8888A0),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { /* Handle click */ }
-                )
-            }
-        }
-
-        // --- TRANSACTIONS LIST ---
-        if (summaries.isEmpty()) {
-            item { EmptyDashboardState() }
-        } else {
-            items(summaries, key = { it.friendId }) { summary ->
-                DesignTransactionItem(
-                    summary = summary,
-                    onClick = { onCustomerClick(summary.friendId) }
-                )
+            if (summaries.isEmpty()) {
+                item { EmptyDashboardState() }
+            } else {
+                items(summaries, key = { it.friendId }) { summary ->
+                    DesignTransactionItem(
+                        summary = summary,
+                        onClick = { onCustomerClick(summary.friendId) }
+                    )
+                }
             }
         }
     }
@@ -272,14 +282,14 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
     val isSettled = netBalance == 0.0
 
     val amountColor = when {
-        isSettled -> Color(0xFF8888A0)
+        isSettled -> MaterialTheme.colorScheme.onSurfaceVariant
         isPositive -> IncomeGreen
         else -> ExpenseRed
     }
 
     Surface(
         onClick = onClick,
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -292,14 +302,14 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF0F0F5)),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = summary.name.first().toString().uppercase(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFF1E1E2D)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -310,20 +320,20 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
                     text = if (isPositive) "Received from ${summary.name}" else "Paid to ${summary.name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E1E2D),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
                 Surface(
-                    color = Color(0xFFEFEFFC),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = "Khata Ledger",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF6366F1),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -345,7 +355,7 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
                 Text(
                     text = dateStr,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = Color(0xFF8888A0),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -358,7 +368,7 @@ private fun EmptyDashboardState() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -366,7 +376,7 @@ private fun EmptyDashboardState() {
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFF3F3F8)),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Text("📝", fontSize = 24.sp)
@@ -376,13 +386,13 @@ private fun EmptyDashboardState() {
             "No Records Yet",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Black,
-            color = Color(0xFF1E1E2D)
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(4.dp))
         Text(
             "Your financial history will appear here.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF8888A0)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

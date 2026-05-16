@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 
-
-class DashboardViewModel (
+class DashboardViewModel(
     getFriendSummariesUseCase: GetFriendSummariesUseCase
 ) : ViewModel() {
 

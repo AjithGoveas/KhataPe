@@ -2,9 +2,11 @@ package dev.ajithgoveas.khatape
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,19 +18,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.ajithgoveas.khatape.data.local.ThemePreferenceManager
+import dev.ajithgoveas.khatape.data.local.PreferenceManager
 import dev.ajithgoveas.khatape.ui.components.NotificationPermissionBanner
-import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import dev.ajithgoveas.khatape.ui.theme.KhataPeTheme
+import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
 
-    private val themePreferenceManager: ThemePreferenceManager by inject()
+    private val preferenceManager: PreferenceManager by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                lightScrim = Color.TRANSPARENT,
+                darkScrim = Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                lightScrim = Color.TRANSPARENT,
+                darkScrim = Color.TRANSPARENT
+            )
+        )
 
         // Read possible navigation extras from the notification tap
         val navigateToViewExpense =
@@ -36,7 +47,7 @@ class MainActivity : ComponentActivity() {
         val expenseIdExtra = intent?.getLongExtra("expense_id", -1L)?.takeIf { it > 0L }
 
         setContent {
-            val currentTheme by themePreferenceManager.themeFlow.collectAsStateWithLifecycle(initialValue = AppTheme.SYSTEM)
+            val currentTheme by preferenceManager.themeFlow.collectAsStateWithLifecycle(initialValue = AppTheme.SYSTEM)
             val useDarkTheme = when (currentTheme) {
                 AppTheme.LIGHT -> false
                 AppTheme.DARK -> true
