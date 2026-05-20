@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,7 +32,8 @@ import org.koin.androidx.compose.koinViewModel
 fun KhataPe(
     isLoggedIn: Boolean,
     navController: NavHostController = rememberNavController(),
-    initialViewExpenseId: Long? = null
+    initialViewExpenseId: Long? = null,
+    initialFriendDetailId: Long? = null
 ) {
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
@@ -167,6 +167,12 @@ fun KhataPe(
     LaunchedEffect(initialViewExpenseId) {
         initialViewExpenseId?.let { id ->
             navController.navigate(Route.ViewExpense(id))
+        }
+    }
+
+    LaunchedEffect(initialFriendDetailId) {
+        initialFriendDetailId?.let { id ->
+            navController.navigate(Route.FriendDetail(id))
         }
     }
 }

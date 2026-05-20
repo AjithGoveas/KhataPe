@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Close
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -87,6 +89,7 @@ import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 @Composable
@@ -98,6 +101,8 @@ fun FriendDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
+
+    var showReminderDialog by remember { mutableStateOf(false) }
 
     // Intercept hardware back button when in selection mode
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -198,10 +203,24 @@ fun FriendDetailScreen(
                             .background(MaterialTheme.colorScheme.background)
                     )
 
-                    FriendDetailContent(uiState, viewModel, innerPadding)
+                    FriendDetailContent(uiState, viewModel, innerPadding) {
+                        showReminderDialog = true
+                    }
                 }
             }
         }
+    }
+
+    if (showReminderDialog) {
+        ReminderScheduleDialog(
+            onDismiss = {
+                showReminderDialog = false
+            },
+            onSchedule = { delayMillis ->
+                showReminderDialog = false
+                viewModel.onEvent(FriendDetailEvent.ScheduleReminder(delayMillis))
+            }
+        )
     }
 }
 
@@ -209,7 +228,8 @@ fun FriendDetailScreen(
 private fun FriendDetailContent(
     uiState: FriendDetailUiState,
     viewModel: FriendDetailViewModel,
-    innerPadding: PaddingValues
+    innerPadding: PaddingValues,
+    onOpenReminderDialog: () -> Unit
 ) {
     val summary = uiState.summary
     val netBalance = if (summary != null) summary.totalCredit - summary.totalDebit else 0.0
@@ -264,6 +284,22 @@ private fun FriendDetailContent(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
+
+                            // Set Reminder Button
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .clickable { onOpenReminderDialog() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Alarm,
+                                    contentDescription = "Set Reminder",
+                                    tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -383,6 +419,7 @@ private fun FriendDetailContent(
                 LedgerStatusCard(
                     netBalance = netBalance,
                     onSettleAllClick = { viewModel.onEvent(FriendDetailEvent.SettleAllClicked) },
+                    onRemindClick = onOpenReminderDialog,
                     modifier = Modifier
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp)
                 )
@@ -458,6 +495,7 @@ private fun FriendDetailContent(
 private fun LedgerStatusCard(
     netBalance: Double,
     onSettleAllClick: () -> Unit,
+    onRemindClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isOwedToYou = netBalance > 0
@@ -515,7 +553,7 @@ private fun LedgerStatusCard(
             ) {
                 if (!isSettled) {
                     Button(
-                        onClick = { /* Remind Intent */ },
+                        onClick = onRemindClick,
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp),
@@ -741,5 +779,82 @@ private fun TransactionReceiptItem(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReminderScheduleDialog(
+    onDismiss: () -> Unit,
+    onSchedule: (delayMillis: Long) -> Unit
+) {
+    var selectedOption by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set Reminder") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // In 1 hour
+                ReminderOptionButton(
+                    label = "In 1 hour",
+                    isSelected = selectedOption == "1h",
+                    onClick = { selectedOption = "1h" }
+                )
+                // Tomorrow
+                ReminderOptionButton(
+                    label = "Tomorrow",
+                    isSelected = selectedOption == "tomorrow",
+                    onClick = { selectedOption = "tomorrow" }
+                )
+                // In 3 days
+                ReminderOptionButton(
+                    label = "In 3 days",
+                    isSelected = selectedOption == "3days",
+                    onClick = { selectedOption = "3days" }
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val delayMillis = when (selectedOption) {
+                        "1h" -> TimeUnit.HOURS.toMillis(1)
+                        "tomorrow" -> TimeUnit.DAYS.toMillis(1)
+                        "3days" -> TimeUnit.DAYS.toMillis(3)
+                        else -> TimeUnit.HOURS.toMillis(1) // default
+                    }
+                    onSchedule(delayMillis)
+                },
+                enabled = selectedOption != null
+            ) {
+                Text("Schedule")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ReminderOptionButton(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Text(label, fontWeight = FontWeight.SemiBold)
     }
 }

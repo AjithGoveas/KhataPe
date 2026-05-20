@@ -1,5 +1,13 @@
 package dev.ajithgoveas.khatape.ui.screen.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -28,11 +37,11 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SettingsSystemDaydream
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -48,9 +57,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,12 +73,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
 import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
@@ -82,13 +97,38 @@ fun SettingsScreen(
 ) {
     val currentTheme by viewModel.themeState.collectAsStateWithLifecycle()
     val budgetLimit by viewModel.budgetLimit.collectAsStateWithLifecycle()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
+    var showNotificationRationale by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            viewModel.onEvent(SettingsEvent.NotificationPermissionResult(granted))
+            if (!granted) {
+                scope.launch {
+                    snackBarHostState.showSnackbar("Notifications restricted. Check system settings.")
+                }
+            }
+        }
+    )
+
+    LaunchedEffect(Unit) {
+        viewModel.sideEffects.collect { effect ->
+            when (effect) {
+                is SettingsSideEffect.ShowSnackbar -> snackBarHostState.showSnackbar(effect.message)
+                is SettingsSideEffect.ShowNotificationRationale -> showNotificationRationale = true
+                is SettingsSideEffect.OpenNotificationSettings -> openNotificationSettings(context)
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -177,7 +217,6 @@ fun SettingsScreen(
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 24.dp)
                     ) {
-                        // Tightened the gap right here!
                         Spacer(modifier = Modifier.height(8.dp))
 
                         SettingsGroup(title = "PREFERENCES") {
@@ -200,6 +239,31 @@ fun SettingsScreen(
                                 subtitle = "Track spending against a limit",
                                 currentValue = "₹${"%,.0f".format(budgetLimit)}",
                                 onClick = { showBudgetDialog = true }
+                            )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.5f
+                                )
+                            )
+                            NotificationToggleRow(
+                                enabled = notificationsEnabled,
+                                onToggle = { enabled ->
+                                    if (enabled) {
+                                        if (hasNotificationPermission(context)) {
+                                            viewModel.onEvent(SettingsEvent.ToggleNotifications(true))
+                                        } else {
+                                            viewModel.onEvent(
+                                                SettingsEvent.RequestNotificationPermission(
+                                                    canShowRationale = shouldShowNotificationRationale(
+                                                        context
+                                                    )
+                                                )
+                                            )
+                                        }
+                                    } else {
+                                        viewModel.onEvent(SettingsEvent.ToggleNotifications(false))
+                                    }
+                                }
                             )
                         }
 
@@ -253,7 +317,7 @@ fun SettingsScreen(
         }
     }
 
-    // --- DIALOGS (Maintained Logic, Polished UI) ---
+    // --- DIALOGS ---
     if (showThemeDialog) {
         ThemeSelectionDialog(
             currentTheme = currentTheme,
@@ -282,6 +346,20 @@ fun SettingsScreen(
                 }
             },
             onDismiss = { showClearDataDialog = false }
+        )
+    }
+
+    if (showNotificationRationale) {
+        NotificationRationaleDialog(
+            onEnable = {
+                showNotificationRationale = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onNotNow = {
+                showNotificationRationale = false
+            }
         )
     }
 }
@@ -436,6 +514,62 @@ private fun SettingsRow(
     }
 }
 
+@Composable
+private fun NotificationToggleRow(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle(!enabled) }
+            .padding(vertical = 16.dp, horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Notifications",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (enabled) "Enabled" else "Disabled",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outline
+            )
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSelectionDialog(
@@ -505,6 +639,49 @@ private fun ThemeSelectionDialog(
             }
         }
     }
+}
+
+private fun hasNotificationPermission(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+
+private fun shouldShowNotificationRationale(context: Context): Boolean {
+    val activity = context.findActivity() ?: return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+            activity,
+            android.Manifest.permission.POST_NOTIFICATIONS
+        )
+    } else {
+        false
+    }
+}
+
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+        .recoverCatching {
+            val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallbackIntent)
+        }
+}
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

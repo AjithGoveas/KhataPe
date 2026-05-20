@@ -21,6 +21,10 @@ class AuthDataStoreManager(private val context: Context) {
         val USER_EMAIL = stringPreferencesKey("user_email")
         val USER_MOBILE = stringPreferencesKey("user_mobile")
         val USER_PASSWORD = stringPreferencesKey("user_password") // Offline MVP plain/hash storage
+
+        // Notification Keys
+        val HAS_SEEN_NOTIFICATION_RATIONALE = booleanPreferencesKey("has_seen_notification_rationale")
+        val NOTIFICATIONS_ENABLED_IN_APP = booleanPreferencesKey("notifications_enabled_in_app")
     }
 
     val authStateFlow: Flow<AuthState> = context.dataStore.data.map { preferences ->
@@ -35,6 +39,14 @@ class AuthDataStoreManager(private val context: Context) {
         } else {
             AuthState.Unauthenticated
         }
+    }
+
+    val hasSeenNotificationRationale: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[HAS_SEEN_NOTIFICATION_RATIONALE] ?: false
+    }
+
+    val notificationsEnabledInApp: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[NOTIFICATIONS_ENABLED_IN_APP] ?: false
     }
 
     suspend fun saveAuthData(name: String, email: String, mobile: String, passwordHash: String) {
@@ -67,6 +79,18 @@ class AuthDataStoreManager(private val context: Context) {
             preferences[IS_LOGGED_IN] = false
             // Keep user details for easier re-login if desired, or clear completely.
             // For now, let's keep them so login just needs email/password match.
+        }
+    }
+
+    suspend fun setHasSeenNotificationRationale(hasSeen: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HAS_SEEN_NOTIFICATION_RATIONALE] = hasSeen
+        }
+    }
+
+    suspend fun setNotificationsEnabledInApp(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[NOTIFICATIONS_ENABLED_IN_APP] = enabled
         }
     }
 }

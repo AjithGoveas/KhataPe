@@ -1,5 +1,9 @@
 package dev.ajithgoveas.khatape.ui.screen.dashboard
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +48,7 @@ import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.LineChart
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineParameters
@@ -64,6 +71,16 @@ fun DashboardScreen(
 ) {
     val summaries by viewModel.summaries.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
+    val hasSeenRationale by viewModel.hasSeenNotificationRationale.collectAsStateWithLifecycle()
+
+    var showRationale by remember(hasSeenRationale) { mutableStateOf(!hasSeenRationale) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            viewModel.onNotificationRationaleAction(granted)
+        }
+    )
 
     val balanceState by remember(summaries) {
         derivedStateOf {
@@ -274,6 +291,23 @@ fun DashboardScreen(
             }
         }
     }
+
+    if (showRationale) {
+        NotificationRationaleDialog(
+            onEnable = {
+                showRationale = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.onNotificationRationaleAction(true)
+                }
+            },
+            onNotNow = {
+                showRationale = false
+                viewModel.onNotificationRationaleAction(false)
+            }
+        )
+    }
 }
 
 @Composable
@@ -355,7 +389,7 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
 
                 Text(
                     text = dateStr,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold
                 )

@@ -19,7 +19,7 @@ private val LightColorScheme = lightColorScheme(
     onBackground = PureWhite,               // Luminous high contrast white text fields
     surface = PureWhite,                    // Floating layers adapt cleanly
     onSurface = PureBlack,
-    surfaceVariant = NeutralCardLight,      // Segmented control fills & list cards get light slate-grey depth
+    surfaceVariant = NeutralCardLight,      // Segmented control fills & list cards get light slate-gray depth
     onSurfaceVariant = TextMutedLight,      // Soft zinc gray typography for metadata/timestamps
     error = ExpenseRed,
     outline = BorderDark                    // Low contrast dark border split grids
@@ -55,8 +55,8 @@ fun KhataPeTheme(
             val controller = WindowCompat.getInsetsController(window, view)
 
             // Handles system clock/battery color flipping cleanly against screen background
-            controller.isAppearanceLightStatusBars = !darkTheme
-            controller.isAppearanceLightNavigationBars = !darkTheme
+            controller.isAppearanceLightStatusBars = darkTheme
+            controller.isAppearanceLightNavigationBars = darkTheme
         }
     }
 

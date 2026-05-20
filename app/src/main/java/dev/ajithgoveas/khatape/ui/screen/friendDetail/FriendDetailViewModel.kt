@@ -2,6 +2,10 @@ package dev.ajithgoveas.khatape.ui.screen.friendDetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Data
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import dev.ajithgoveas.khatape.data.worker.ReminderWorker
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
@@ -22,6 +26,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 // --- MVI: State ---
 data class FriendDetailUiState(
@@ -50,6 +56,7 @@ sealed class FriendDetailEvent {
     object ClearSelection : FriendDetailEvent()
     object SettleSelectedClicked : FriendDetailEvent()
     object SettleAllClicked : FriendDetailEvent()
+    data class ScheduleReminder(val delayMillis: Long) : FriendDetailEvent()
 }
 
 // --- MVI: Side Effects ---
@@ -65,7 +72,8 @@ class FriendDetailViewModel(
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
     private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
     private val getTransactionsForFriend: GetTransactionsForFriendUseCase,
-    private val deleteFriendUseCase: DeleteFriendUseCase
+    private val deleteFriendUseCase: DeleteFriendUseCase,
+    private val workManager: WorkManager
 ) : ViewModel() {
 
     private val friendId = MutableStateFlow<Long?>(null)
@@ -160,6 +168,30 @@ class FriendDetailViewModel(
             FriendDetailEvent.ClearSelection -> handleClearSelection()
             FriendDetailEvent.SettleSelectedClicked -> handleSettleSelected()
             FriendDetailEvent.SettleAllClicked -> handleSettleAll()
+            is FriendDetailEvent.ScheduleReminder -> handleScheduleReminder(event.delayMillis)
+        }
+    }
+
+    private fun handleScheduleReminder(delayMillis: Long) {
+        val summary = uiState.value.summary ?: return
+        val netBalance = summary.totalCredit - summary.totalDebit
+        if (netBalance == 0.0) return
+
+        val inputData = Data.Builder()
+            .putLong(ReminderWorker.KEY_FRIEND_ID, summary.friendId)
+            .putString(ReminderWorker.KEY_FRIEND_NAME, summary.name)
+            .putDouble(ReminderWorker.KEY_AMOUNT, abs(netBalance))
+            .build()
+
+        val reminderRequest = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .setInputData(inputData)
+            .build()
+
+        workManager.enqueue(reminderRequest)
+
+        viewModelScope.launch {
+            _sideEffects.send(FriendDetailSideEffect.ShowToast("Reminder scheduled!"))
         }
     }
 
@@ -187,7 +219,7 @@ class FriendDetailViewModel(
         // TODO: Call your SettleTransactionsUseCase(friendId, selectedTransactionIds) here
 
         viewModelScope.launch {
-            _sideEffects.send(FriendDetailSideEffect.ShowToast("Settled $count individual transactions!"))
+            _sideEffects.send(FriendDetailSideEffect.ShowToast("Settled $count individual transactions!\nWork Pending"))
             handleClearSelection()
         }
     }
@@ -196,19 +228,19 @@ class FriendDetailViewModel(
         // TODO: Call your SettleAllTransactionsUseCase(friendId) here
 
         viewModelScope.launch {
-            _sideEffects.send(FriendDetailSideEffect.ShowToast("Bulk settlement initiated!"))
+            _sideEffects.send(FriendDetailSideEffect.ShowToast("Bulk settlement initiated!\nWork Pending"))
         }
     }
 
-    private fun handleDelete() {
-        val friend = uiState.value.friend ?: return
-        viewModelScope.launch {
-            try {
-                deleteFriendUseCase(friend)
-                _sideEffects.send(FriendDetailSideEffect.NavigateBack)
-            } catch (e: Exception) {
-                _sideEffects.send(FriendDetailSideEffect.ShowToast("Failed to delete: ${e.message}"))
-            }
-        }
-    }
+     private fun handleDelete() {
+         val friend = uiState.value.friend ?: return
+         viewModelScope.launch {
+             try {
+                 deleteFriendUseCase(friend)
+                 _sideEffects.send(FriendDetailSideEffect.NavigateBack)
+             } catch (e: Exception) {
+                 _sideEffects.send(FriendDetailSideEffect.ShowToast("Failed to delete: ${e.message}"))
+             }
+         }
+     }
 }
