@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -20,18 +22,86 @@ import dev.ajithgoveas.khatape.ui.screen.friendDetail.FriendDetailScreen
 import dev.ajithgoveas.khatape.ui.screen.friends.FriendsScreen
 import dev.ajithgoveas.khatape.ui.screen.settings.SettingsScreen
 import dev.ajithgoveas.khatape.ui.screen.viewExpense.ViewExpenseScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.ajithgoveas.khatape.ui.screen.auth.OnboardingScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.SignUpScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.LoginScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.AuthViewModel
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun KhataPe(
+    isLoggedIn: Boolean,
     navController: NavHostController = rememberNavController(),
     initialViewExpenseId: Long? = null
 ) {
+    LaunchedEffect(isLoggedIn) {
+        if (isLoggedIn) {
+            // Check if we are on an auth screen before navigating to avoid loop
+            val currentRoute = navController.currentDestination?.route
+            if (currentRoute == null || currentRoute.contains("auth") || currentRoute.contains("onboarding") || currentRoute.contains("login") || currentRoute.contains("signup")) {
+                navController.navigate(Route.DashboardGraph) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        } else {
+            navController.navigate(Route.AuthGraph) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
-        startDestination = Route.DashboardGraph,
+        startDestination = if (isLoggedIn) Route.DashboardGraph else Route.AuthGraph,
         enterTransition = { fadeIn(animationSpec = tween(400)) },
         exitTransition = { fadeOut(animationSpec = tween(400)) }
     ) {
+        // Auth Graph
+        navigation<Route.AuthGraph>(startDestination = Route.Onboarding) {
+            composable<Route.Onboarding> {
+                OnboardingScreen(
+                    onNavigateToSignUp = {
+                        navController.navigate(Route.SignUp)
+                    }
+                )
+            }
+            composable<Route.SignUp> {
+                val viewModel: AuthViewModel = koinViewModel()
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                SignUpScreen(
+                    uiState = uiState,
+                    onEvent = viewModel::onEvent,
+                    sideEffect = viewModel.sideEffect,
+                    onNavigateToLogin = {
+                        navController.navigate(Route.Login)
+                    },
+                    onNavigateToHome = {
+                        navController.navigate(Route.DashboardGraph) {
+                            popUpTo(Route.AuthGraph) { inclusive = true }
+                        }
+                    }
+                )
+            }
+            composable<Route.Login> {
+                val viewModel: AuthViewModel = koinViewModel()
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                LoginScreen(
+                    uiState = uiState,
+                    onEvent = viewModel::onEvent,
+                    sideEffect = viewModel.sideEffect,
+                    onNavigateToSignUp = {
+                        navController.navigate(Route.SignUp)
+                    },
+                    onNavigateToHome = {
+                        navController.navigate(Route.DashboardGraph) {
+                            popUpTo(Route.AuthGraph) { inclusive = true }
+                        }
+                    }
+                )
+            }
+        }
+
         // Dashboard Graph
         navigation<Route.DashboardGraph>(startDestination = Route.Dashboard) {
             composable<Route.Dashboard> {
@@ -80,7 +150,7 @@ fun KhataPe(
             composable<Route.EditExpense> { backStackEntry ->
                 val args = backStackEntry.toRoute<Route.EditExpense>()
                 EditExpenseScreen(
-                    expenseId = args.expenseId,
+                    transactionId = args.expenseId,
                     navController = navController
                 )
             }

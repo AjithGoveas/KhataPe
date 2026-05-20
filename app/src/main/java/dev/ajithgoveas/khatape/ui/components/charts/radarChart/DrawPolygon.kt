@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import dev.ajithgoveas.khatape.ui.components.charts.radarChart.model.Polygon
 
 internal fun drawPolygonShape(
@@ -34,6 +35,15 @@ internal fun drawPolygonShape(
             style = Fill,
             alpha = polygon.style.fillColorAlpha
         )
+        // Draw distinct Shadcn-style data dots at each vertex
+        polygonEndPoints.forEach { point ->
+            drawCircle(
+                color = polygon.style.borderColor,
+                radius = 4.dp.toPx(),
+                center = point,
+                alpha = 1.0f // Solid dot for clear visibility
+            )
+        }
     }
 }
 

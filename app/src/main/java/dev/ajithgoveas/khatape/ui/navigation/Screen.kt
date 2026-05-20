@@ -17,6 +17,19 @@ sealed class Route {
     @Serializable
     data object SettingsGraph : Route()
 
+    @Serializable
+    data object AuthGraph : Route()
+
+    // Auth Screens
+    @Serializable
+    data object Onboarding : Route()
+
+    @Serializable
+    data object Login : Route()
+
+    @Serializable
+    data object SignUp : Route()
+
     // Dashboard Screens
     @Serializable
     data object Dashboard : Route()

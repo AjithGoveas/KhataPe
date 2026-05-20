@@ -1,9 +1,10 @@
 package dev.ajithgoveas.khatape.domain.usecase.analytics
 
-import androidx.compose.ui.graphics.Color
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -25,7 +26,7 @@ class GetCashFlowHistoryUseCase(
         return transactionRepository.getAllTransactions().map { transactions ->
             val today = LocalDate.now(zoneId)
 
-            val (dates, aggregation) = when (timeframeIndex) {
+            val (dates, _) = when (timeframeIndex) {
                 0 -> { // Week: Daily for last 7 days
                     val lastSevenDays = (0..6).map { today.minusDays(it.toLong()) }.reversed()
                     lastSevenDays to { date: LocalDate -> date }
@@ -81,8 +82,8 @@ class GetCashFlowHistoryUseCase(
 
             CashFlowResult(
                 barParameters = listOf(
-                    BarParameters("Inbound", inboundList, Color(0xFF81BE88)),
-                    BarParameters("Outbound", outboundList, Color(0xFFFF7F50))
+                    BarParameters("Inbound", inboundList, IncomeGreen),
+                    BarParameters("Outbound", outboundList, ExpenseRed)
                 ),
                 labels = dates.map { date ->
                     when (timeframeIndex) {

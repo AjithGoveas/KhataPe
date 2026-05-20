@@ -103,9 +103,9 @@ internal fun BarChartContent(
         ) {
 
             val spacingY = (boxHeight / 10)
-            xRegionWidth =
-                ((barWidth + spaceBetweenBars) * barsParameters.size) + spaceBetweenGroups
-            xRegionWidthWithoutSpacing = xRegionWidth - spaceBetweenGroups
+            val groupWidth = (barWidth * barsParameters.size) + (spaceBetweenBars * (barsParameters.size - 1).coerceAtLeast(0))
+            xRegionWidth = groupWidth + spaceBetweenGroups
+            xRegionWidthWithoutSpacing = groupWidth
             maxWidth = (xRegionWidth * xAxisData.size) - spaceBetweenGroups
             maxHeight = boxHeight.toPx() - spacingY.toPx() + 10.dp.toPx()
 

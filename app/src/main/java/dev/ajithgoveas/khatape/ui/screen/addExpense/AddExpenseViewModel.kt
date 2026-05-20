@@ -2,193 +2,115 @@ package dev.ajithgoveas.khatape.ui.screen.addExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-
-import dev.ajithgoveas.khatape.domain.mappers.toDomain
-import dev.ajithgoveas.khatape.domain.model.Friend
-import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.domain.usecase.AddTransactionUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummaryByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.notification.ScheduleReminderUseCase
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-
+// --- MVI: Single Source of Truth State ---
 data class AddExpenseUiState(
-    val friend: Friend? = null,
-    val friendSummary: FriendSummary? = null,
+    val friendId: Long? = null,
     val amount: String = "",
-    val amountError: String? = null,
-    val direction: TransactionDirection = TransactionDirection.DEBIT,
+    val isYouPaid: Boolean = true,
     val description: String = "",
-    val dueDate: Long? = null,
-    val timestamp: Long = System.currentTimeMillis(),
-    val isLoading: Boolean = false,
-    val isSaving: Boolean = false,
-    val isError: Boolean
-)
-
-sealed class AddExpenseEvent {
-    data class AmountChanged(val amount: String) : AddExpenseEvent()
-    data class DirectionChanged(val direction: TransactionDirection) : AddExpenseEvent()
-    data class DescriptionChanged(val description: String) : AddExpenseEvent()
-    data class DueDateChanged(val dueDate: Long?) : AddExpenseEvent()
-    data class TimestampChanged(val timestamp: Long) : AddExpenseEvent()
-    object SaveClicked : AddExpenseEvent()
-    object CancelClicked : AddExpenseEvent()
-    data class Error(val message: String) : AddExpenseEvent()
-}
-
-data class FormState(
-    val amount: String = "",
-    val amountError: String? = null,
-    val direction: TransactionDirection = TransactionDirection.DEBIT,
-    val description: String = "",
-    val dueDate: Long? = null,
+    val tag: String = "General",
     val timestamp: Long = System.currentTimeMillis(),
     val isSaving: Boolean = false
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+// --- MVI: Intent (Events) ---
+sealed class AddExpenseEvent {
+    data class AmountChanged(val amount: String) : AddExpenseEvent()
+    data class DirectionChanged(val isYouPaid: Boolean) : AddExpenseEvent()
+    data class DescriptionChanged(val description: String) : AddExpenseEvent()
+    data class TagChanged(val tag: String) : AddExpenseEvent()
+    data class TimestampChanged(val timestamp: Long) : AddExpenseEvent()
+    object SaveClicked : AddExpenseEvent()
+    object CloseClicked : AddExpenseEvent()
+}
+
+// --- MVI: Side Effects ---
+sealed class AddExpenseSideEffect {
+    object NavigateBack : AddExpenseSideEffect()
+    data class ShowToast(val message: String) : AddExpenseSideEffect()
+}
 
 class AddExpenseViewModel(
-    private val getFriendById: GetFriendByIdUseCase,
-    private val getFriendSummaryById: GetFriendSummaryByIdUseCase,
-    private val addTransaction: AddTransactionUseCase,
-    private val scheduleReminderUseCase: ScheduleReminderUseCase
+    private val addTransaction: AddTransactionUseCase
 ) : ViewModel() {
 
-    private val friendId = MutableStateFlow<Long?>(null)
+    private val _uiState = MutableStateFlow(AddExpenseUiState())
+    val uiState: StateFlow<AddExpenseUiState> = _uiState
 
-    // Expose friendSummary directly for simple consumption
-    val friendSummary = friendId.flatMapLatest { id ->
-        if (id == null) flowOf(null) else getFriendSummaryById(id)
-    }
-
-    val uiState: StateFlow<AddExpenseUiState> = friendId
-        .map { id ->
-            if (id == null) {
-                flowOf(AddExpenseUiState(isLoading = false, isError = true))
-            } else {
-                combine(
-                    getFriendById(id),
-                    getFriendSummaryById(id)
-                ) { friendEntity, summary ->
-                    AddExpenseUiState(
-                        friend = friendEntity?.toDomain(),
-                        friendSummary = summary,
-                        isLoading = false,
-                        isError = friendEntity == null
-                    )
-                }
-            }
-        }
-        .flatMapLatest { it }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly, // keep hot, avoid restarts
-            initialValue = AddExpenseUiState(isLoading = true, isError = false)
-        )
-
-    private val _formState = MutableStateFlow(FormState())
-    val formState: StateFlow<FormState> = _formState
-
-    private val _sideEffects = MutableSharedFlow<AddExpenseSideEffect>()
-    val sideEffects = _sideEffects.asSharedFlow()
+    private val _sideEffects = Channel<AddExpenseSideEffect>(Channel.BUFFERED)
+    val sideEffects = _sideEffects.receiveAsFlow()
 
     fun setFriendId(id: Long) {
-        friendId.value = id
+        _uiState.update { it.copy(friendId = id) }
     }
 
     fun onEvent(event: AddExpenseEvent) {
         when (event) {
-            is AddExpenseEvent.AmountChanged ->
-                _formState.update { it.copy(amount = event.amount, amountError = null) }
-
-            is AddExpenseEvent.DirectionChanged ->
-                _formState.update { it.copy(direction = event.direction) }
-
-            is AddExpenseEvent.DescriptionChanged ->
-                _formState.update { it.copy(description = event.description) }
-
-            is AddExpenseEvent.DueDateChanged ->
-                _formState.update { it.copy(dueDate = event.dueDate) }
-
-            is AddExpenseEvent.TimestampChanged ->
-                _formState.update { it.copy(timestamp = event.timestamp) }
-
-            is AddExpenseEvent.Error -> handleError(event.message)
+            is AddExpenseEvent.AmountChanged -> _uiState.update { it.copy(amount = event.amount) }
+            is AddExpenseEvent.DirectionChanged -> _uiState.update { it.copy(isYouPaid = event.isYouPaid) }
+            is AddExpenseEvent.DescriptionChanged -> _uiState.update { it.copy(description = event.description) }
+            is AddExpenseEvent.TagChanged -> _uiState.update { it.copy(tag = event.tag) }
+            is AddExpenseEvent.TimestampChanged -> _uiState.update { it.copy(timestamp = event.timestamp) }
             AddExpenseEvent.SaveClicked -> handleSave()
-            AddExpenseEvent.CancelClicked -> handleCancel()
+            AddExpenseEvent.CloseClicked -> handleClose()
         }
     }
 
     private fun handleSave() {
-        val friend = uiState.value.friend ?: return
-        val state = formState.value
-        val amount = state.amount.toDoubleOrNull()
+        val state = _uiState.value
+        val friendId = state.friendId ?: return
+        val amountValue = state.amount.toDoubleOrNull()
 
-        if (amount == null || amount <= 0.0) {
-            _formState.update { it.copy(amountError = "Valid amount is required") }
+        if (amountValue == null || amountValue <= 0.0) {
+            viewModelScope.launch { _sideEffects.send(AddExpenseSideEffect.ShowToast("Enter a valid amount")) }
             return
         }
 
-        _formState.update { it.copy(isSaving = true) }
+        _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
             try {
-                val txnId = addTransaction(
-                    friendId = friend.id,
-                    amount = amount,
-                    direction = state.direction,
-                    description = state.description,
-                    dueDate = state.dueDate,
-                    timeStamp = state.timestamp
-                )
+                // Determine credit vs debit based on who paid
+                val direction =
+                    if (state.isYouPaid) TransactionDirection.CREDIT else TransactionDirection.DEBIT
 
-                // Schedule reminder for transaction
-                if (state.dueDate != null) {
-                    scheduleReminderUseCase(txnId, state.dueDate)
+                // Pack the tag into the description so it can be extracted later if DB doesn't have a Tag column
+                val finalDescription = if (state.description.isNotBlank()) {
+                    "[${state.tag}] ${state.description}"
+                } else {
+                    "[${state.tag}]"
                 }
 
-                _formState.update { it.copy(isSaving = false) }
-                _sideEffects.emit(AddExpenseSideEffect.SaveSuccess(friend.id))
+                val timestamp = state.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis()
+
+                addTransaction(
+                    friendId = friendId,
+                    amount = amountValue,
+                    direction = direction,
+                    description = finalDescription,
+                    dueDate = null,
+                    timeStamp = timestamp
+                )
+
+                _sideEffects.send(AddExpenseSideEffect.NavigateBack)
             } catch (e: Exception) {
-                _sideEffects.emit(AddExpenseSideEffect.ShowError("Failed to save expense: ${e.message}"))
+                _sideEffects.send(AddExpenseSideEffect.ShowToast("Failed: ${e.message}"))
             } finally {
-                _formState.update { it.copy(isSaving = false) }
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
 
-    private fun handleCancel() {
-        viewModelScope.launch {
-            _sideEffects.emit(AddExpenseSideEffect.Cancelled)
-        }
+    private fun handleClose() {
+        viewModelScope.launch { _sideEffects.send(AddExpenseSideEffect.NavigateBack) }
     }
-
-    private fun handleError(message: String) {
-        viewModelScope.launch {
-            _sideEffects.emit(AddExpenseSideEffect.ShowError(message))
-        }
-    }
-}
-
-// Side effects for one-time events
-sealed class AddExpenseSideEffect {
-    data class SaveSuccess(val friendId: Long) : AddExpenseSideEffect()
-    data class ShowError(val message: String) : AddExpenseSideEffect()
-    object Cancelled : AddExpenseSideEffect()
 }

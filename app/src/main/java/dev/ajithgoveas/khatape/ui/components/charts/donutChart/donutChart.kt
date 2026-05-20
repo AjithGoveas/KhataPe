@@ -16,18 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.PieChartDescriptionComposable
-import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.draPieCircle
-import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.drawCenterText
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.drawPedigreeChart
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.ChartTypes
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
@@ -35,37 +30,16 @@ import dev.ajithgoveas.khatape.ui.components.charts.utils.ChartDefaultValues
 import dev.ajithgoveas.khatape.ui.components.charts.utils.checkIfDataIsNegative
 import kotlin.math.min
 
-/**
- * Composable function to render a donut chart with an optional legend.
- *
- * @param modifier Modifier for configuring the layout and appearance of the donut chart.
- * @param pieChartData List of data for the donut chart, including labels and values.
- * @param centerTitle Title displayed in the center of the donut chart.
- * @param centerTitleStyle TextStyle for configuring the appearance of the center title.
- * @param animation Animation specification for the donut chart transitions (default is a 3-second linear animation).
- * @param descriptionStyle TextStyle for configuring the appearance of the chart description (legend) text.
- * @param textRatioStyle TextStyle for configuring the appearance of ratio text labels (default font size is 12sp).
- * @param outerCircularColor Color of the outer circular border of the donut chart (default is Gray).
- * @param innerCircularColor Color of the inner circular area of the donut chart (default is Gray).
- * @param ratioLineColor Color of the lines connecting ratio labels to chart segments (default is Gray).
- * @param legendPosition Position of the legend within the chart (default is [LegendPosition.TOP]).
- *
- * @see PieChartData
- * @see LegendPosition
- */
 @Composable
 fun DonutChart(
     modifier: Modifier = Modifier,
     pieChartData: List<PieChartData>,
-    centerTitle: String = "",
-    centerTitleStyle: TextStyle = TextStyle.Default,
-    animation: AnimationSpec<Float> = TweenSpec(durationMillis = 3000),
+    animation: AnimationSpec<Float> = TweenSpec(durationMillis = 1500),
     descriptionStyle: TextStyle = TextStyle.Default,
     textRatioStyle: TextStyle = TextStyle.Default.copy(fontSize = 12.sp),
-    outerCircularColor: Color = Color.Gray,
-    innerCircularColor: Color = Color.Gray,
     ratioLineColor: Color = Color.Gray,
     legendPosition: LegendPosition = ChartDefaultValues.legendPosition,
+    centerContent: @Composable () -> Unit = {}
 ) {
     var totalSum = 0.0f
     val pieValueWithRatio = mutableListOf<Float>()
@@ -76,13 +50,7 @@ fun DonutChart(
         pieValueWithRatio.add(index, 360 * part.data.toFloat() / totalSum)
     }
 
-
     val textMeasure = rememberTextMeasurer()
-    val textLayoutResult: TextLayoutResult = textMeasure.measure(
-        text = AnnotatedString(centerTitle.take(10))
-    )
-    val textSize = textLayoutResult.size
-
     checkIfDataIsNegative(data = pieChartData.map { it.data })
     val transitionProgress = remember(pieValueWithRatio) { Animatable(initialValue = 0F) }
 
@@ -108,16 +76,12 @@ fun DonutChart(
                     modifier = Modifier.weight(1.5f),
                     textMeasure = textMeasure,
                     pieChartData = pieChartData,
-                    centerTitle = centerTitle,
-                    centerTitleStyle = centerTitleStyle,
                     textRatioStyle = textRatioStyle,
-                    outerCircularColor = outerCircularColor,
-                    innerCircularColor = innerCircularColor,
                     ratioLineColor = ratioLineColor,
-                    textSize = textSize,
                     pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress
+                    transitionProgress = transitionProgress,
+                    centerContent = centerContent
                 )
             }
 
@@ -126,16 +90,12 @@ fun DonutChart(
                     modifier = Modifier.weight(1.5f),
                     textMeasure = textMeasure,
                     pieChartData = pieChartData,
-                    centerTitle = centerTitle,
-                    centerTitleStyle = centerTitleStyle,
                     textRatioStyle = textRatioStyle,
-                    outerCircularColor = outerCircularColor,
-                    innerCircularColor = innerCircularColor,
                     ratioLineColor = ratioLineColor,
-                    textSize = textSize,
                     pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress
+                    transitionProgress = transitionProgress,
+                    centerContent = centerContent
                 )
                 PieChartDescriptionComposable(
                     pieChartData = pieChartData,
@@ -151,23 +111,16 @@ fun DonutChart(
                     modifier = Modifier.weight(1.5f),
                     textMeasure = textMeasure,
                     pieChartData = pieChartData,
-                    centerTitle = centerTitle,
-                    centerTitleStyle = centerTitleStyle,
                     textRatioStyle = textRatioStyle,
-                    outerCircularColor = outerCircularColor,
-                    innerCircularColor = innerCircularColor,
                     ratioLineColor = ratioLineColor,
-                    textSize = textSize,
                     pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress
+                    transitionProgress = transitionProgress,
+                    centerContent = centerContent
                 )
             }
         }
-
-
     }
-
 }
 
 @Composable
@@ -175,58 +128,45 @@ private fun DrawDonutChart(
     modifier: Modifier = Modifier,
     textMeasure: TextMeasurer,
     pieChartData: List<PieChartData>,
-    centerTitle: String = "",
-    centerTitleStyle: TextStyle = TextStyle.Default,
     textRatioStyle: TextStyle = TextStyle.Default.copy(fontSize = 12.sp),
-    outerCircularColor: Color = Color.Gray,
-    innerCircularColor: Color = Color.Gray,
     ratioLineColor: Color = Color.Gray,
-    textSize: IntSize,
     pieValueWithRatio: MutableList<Float>,
     totalSum: Float,
     transitionProgress: Animatable<Float, AnimationVector1D>,
+    centerContent: @Composable () -> Unit
 ) {
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .drawBehind {
-                val canvasWidth = size.width
-                val canvasHeight = size.height
-                val minValue = min(canvasWidth, canvasHeight).coerceAtMost(canvasHeight / 2)
-                    .coerceAtMost(canvasWidth / 2)
-                val arcWidth = (size.minDimension.dp.toPx() * 0.13f).coerceAtMost(minValue / 4)
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        // Overlay the Canvas in the background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val canvasWidth = size.width
+                    val canvasHeight = size.height
+                    val minValue = min(canvasWidth, canvasHeight).coerceAtMost(canvasHeight / 2)
+                        .coerceAtMost(canvasWidth / 2)
+                    
+                    // Arc thickness adjusted for Shadcn aesthetic
+                    val arcWidth = (size.minDimension.dp.toPx() * 0.15f).coerceAtMost(minValue / 3.5f)
 
-                drawCenterText(
-                    textMeasure = textMeasure,
-                    centerTitle = centerTitle,
-                    centerTitleStyle = centerTitleStyle,
-                    canvasHeight = canvasHeight,
-                    canvasWidth = canvasWidth,
-                    textSize = textSize
-                )
-
-                drawPedigreeChart(
-                    pieValueWithRatio = pieValueWithRatio,
-                    pieChartData = pieChartData,
-                    totalSum = totalSum,
-                    transitionProgress = transitionProgress,
-                    textMeasure = textMeasure,
-                    textRatioStyle = textRatioStyle,
-                    ratioLineColor = ratioLineColor,
-                    arcWidth = arcWidth,
-                    minValue = minValue,
-                    pieChart = ChartTypes.DONUT_CHART
-                )
-                //draw outer circle
-                draPieCircle(
-                    circleColor = outerCircularColor,
-                    radiusRatioCircle = (minValue / 2) + (arcWidth / 1.5f)
-                )
-                //draw inner circle
-                draPieCircle(
-                    circleColor = innerCircularColor,
-                    radiusRatioCircle = (minValue / 2) - (arcWidth / 1.5f)
-                )
-            }
-    )
+                    drawPedigreeChart(
+                        pieValueWithRatio = pieValueWithRatio,
+                        pieChartData = pieChartData,
+                        totalSum = totalSum,
+                        transitionProgress = transitionProgress,
+                        textMeasure = textMeasure,
+                        textRatioStyle = textRatioStyle,
+                        ratioLineColor = ratioLineColor,
+                        arcWidth = arcWidth,
+                        minValue = minValue,
+                        pieChart = ChartTypes.DONUT_CHART
+                    )
+                }
+        )
+        // Stack the center content exactly in the middle slot
+        centerContent()
+    }
 }

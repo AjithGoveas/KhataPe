@@ -1,6 +1,7 @@
 package dev.ajithgoveas.khatape.domain.usecase.analytics
 
-import androidx.compose.ui.graphics.Color
+import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
@@ -51,8 +52,8 @@ class GetWeeklyFlowUseCase (
 
             WeeklyFlowResult(
                 barParameters = listOf(
-                    BarParameters("To Get", inboundData, Color(0xFF81BE88)),
-                    BarParameters("To Give", outboundData, Color(0xFFFF7F50))
+                    BarParameters("To Get", inboundData, IncomeGreen),
+                    BarParameters("To Give", outboundData, ExpenseRed)
                 ),
                 labels = lastSevenDays.map {
                     it.dayOfWeek.getDisplayName(

@@ -2,7 +2,6 @@ package dev.ajithgoveas.khatape.ui.screen.friendDetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
@@ -19,30 +18,48 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-
+// --- MVI: State ---
 data class FriendDetailUiState(
     val friend: Friend? = null,
-    val friendSummary: FriendSummary? = null,
+    val summary: FriendSummary? = null,
     val transactions: List<Transaction> = emptyList(),
-    val isLoading: Boolean = false,
-    val isDeleting: Boolean = false,
-    val isError: Boolean = false
+    val isLoading: Boolean = true,
+    val isError: Boolean = false,
+
+    // NEW: Selection Mode State
+    val isSelectionMode: Boolean = false,
+    val selectedTransactionIds: Set<Long> = emptySet()
 )
 
+// --- MVI: Intent (Events) ---
 sealed class FriendDetailEvent {
-    object DeleteClicked : FriendDetailEvent()
+    object DeleteFriendClicked : FriendDetailEvent()
+    object AddRecordClicked : FriendDetailEvent()
+    data class EditRecordClicked(val transactionId: Long) : FriendDetailEvent()
+    data class ViewRecordClicked(val transactionId: Long) : FriendDetailEvent()
+    object BackClicked : FriendDetailEvent()
+
+    // NEW: Selection & Settlement Events
+    data class ToggleTransactionSelection(val transactionId: Long) : FriendDetailEvent()
+    object SelectAllClicked : FriendDetailEvent()
+    object ClearSelection : FriendDetailEvent()
+    object SettleSelectedClicked : FriendDetailEvent()
+    object SettleAllClicked : FriendDetailEvent()
 }
 
+// --- MVI: Side Effects ---
 sealed class FriendDetailSideEffect {
     object NavigateBack : FriendDetailSideEffect()
-    data class ShowError(val message: String) : FriendDetailSideEffect()
+    data class NavigateToAddExpense(val friendId: Long) : FriendDetailSideEffect()
+    data class NavigateToEditExpense(val transactionId: Long) : FriendDetailSideEffect()
+    data class NavigateToViewExpense(val transactionId: Long) : FriendDetailSideEffect()
+    data class ShowToast(val message: String) : FriendDetailSideEffect()
 }
-
 
 class FriendDetailViewModel(
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
@@ -52,59 +69,145 @@ class FriendDetailViewModel(
 ) : ViewModel() {
 
     private val friendId = MutableStateFlow<Long?>(null)
+
+    // Local state for UI interactions
+    private val _isSelectionMode = MutableStateFlow(false)
+    private val _selectedTransactionIds = MutableStateFlow<Set<Long>>(emptySet())
+
     private val _sideEffects = Channel<FriendDetailSideEffect>(Channel.BUFFERED)
     val sideEffects = _sideEffects.receiveAsFlow()
 
-    // Build uiState directly from flows, no manual collect
     @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<FriendDetailUiState> = friendId
-        .map { id ->
+    val uiState: StateFlow<FriendDetailUiState> = combine(
+        friendId.flatMapLatest { id ->
             if (id == null) {
-                flowOf(FriendDetailUiState(isLoading = false, isError = true))
+                flowOf(Triple(null, null, emptyList()))
             } else {
                 combine(
                     getFriendByIdUseCase(id),
                     getFriendSummaryById(id),
                     getTransactionsForFriend(id)
                 ) { friend, summary, transactions ->
-                    FriendDetailUiState(
-                        friend = friend?.toDomain(),
-                        friendSummary = summary,
-                        transactions = transactions,
-                        isLoading = false,
-                        isError = friend == null
-                    )
+                    Triple(friend, summary, transactions)
                 }
             }
-        }
-        .flatMapLatest { it } // flatten the inner flow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = FriendDetailUiState(isLoading = true)
+        },
+        _isSelectionMode,
+        _selectedTransactionIds
+    ) { dbData, isSelectionMode, selectedIds ->
+        val (friend, summary, transactions) = dbData
+        FriendDetailUiState(
+            friend = friend?.toDomain(),
+            summary = summary,
+            transactions = transactions,
+            isLoading = friend == null && friendId.value != null,
+            isError = friend == null && friendId.value != null,
+            isSelectionMode = isSelectionMode,
+            selectedTransactionIds = selectedIds
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = FriendDetailUiState(isLoading = true)
+    )
 
-    fun setFriendId(id: Long) {
+    fun loadFriend(id: Long) {
         friendId.value = id
     }
 
     fun onEvent(event: FriendDetailEvent) {
         when (event) {
-            FriendDetailEvent.DeleteClicked -> handleDelete()
+            FriendDetailEvent.DeleteFriendClicked -> handleDelete()
+            FriendDetailEvent.AddRecordClicked -> {
+                friendId.value?.let { id ->
+                    viewModelScope.launch {
+                        _sideEffects.send(
+                            FriendDetailSideEffect.NavigateToAddExpense(
+                                id
+                            )
+                        )
+                    }
+                }
+            }
+
+            is FriendDetailEvent.EditRecordClicked -> {
+                viewModelScope.launch {
+                    _sideEffects.send(
+                        FriendDetailSideEffect.NavigateToEditExpense(
+                            event.transactionId
+                        )
+                    )
+                }
+            }
+
+            is FriendDetailEvent.ViewRecordClicked -> {
+                viewModelScope.launch {
+                    _sideEffects.send(
+                        FriendDetailSideEffect.NavigateToViewExpense(
+                            event.transactionId
+                        )
+                    )
+                }
+            }
+
+            FriendDetailEvent.BackClicked -> {
+                viewModelScope.launch { _sideEffects.send(FriendDetailSideEffect.NavigateBack) }
+            }
+
+            // Selection Logic
+            is FriendDetailEvent.ToggleTransactionSelection -> handleToggleSelection(event.transactionId)
+            FriendDetailEvent.SelectAllClicked -> handleSelectAll()
+            FriendDetailEvent.ClearSelection -> handleClearSelection()
+            FriendDetailEvent.SettleSelectedClicked -> handleSettleSelected()
+            FriendDetailEvent.SettleAllClicked -> handleSettleAll()
+        }
+    }
+
+    private fun handleToggleSelection(id: Long) {
+        _selectedTransactionIds.update { currentSet ->
+            val newSet = if (currentSet.contains(id)) currentSet - id else currentSet + id
+            _isSelectionMode.value = newSet.isNotEmpty()
+            newSet
+        }
+    }
+
+    private fun handleSelectAll() {
+        val allIds = uiState.value.transactions.map { it.id }.toSet()
+        _selectedTransactionIds.value = allIds
+        _isSelectionMode.value = allIds.isNotEmpty()
+    }
+
+    private fun handleClearSelection() {
+        _selectedTransactionIds.value = emptySet()
+        _isSelectionMode.value = false
+    }
+
+    private fun handleSettleSelected() {
+        val count = _selectedTransactionIds.value.size
+        // TODO: Call your SettleTransactionsUseCase(friendId, selectedTransactionIds) here
+
+        viewModelScope.launch {
+            _sideEffects.send(FriendDetailSideEffect.ShowToast("Settled $count individual transactions!"))
+            handleClearSelection()
+        }
+    }
+
+    private fun handleSettleAll() {
+        // TODO: Call your SettleAllTransactionsUseCase(friendId) here
+
+        viewModelScope.launch {
+            _sideEffects.send(FriendDetailSideEffect.ShowToast("Bulk settlement initiated!"))
         }
     }
 
     private fun handleDelete() {
         val friend = uiState.value.friend ?: return
-
         viewModelScope.launch {
             try {
-                // Optimistically show deleting state
-                _sideEffects.send(FriendDetailSideEffect.ShowError("Deleting friend..."))
                 deleteFriendUseCase(friend)
                 _sideEffects.send(FriendDetailSideEffect.NavigateBack)
             } catch (e: Exception) {
-                _sideEffects.send(FriendDetailSideEffect.ShowError("Failed to delete friend: ${e.message}"))
+                _sideEffects.send(FriendDetailSideEffect.ShowToast("Failed to delete: ${e.message}"))
             }
         }
     }

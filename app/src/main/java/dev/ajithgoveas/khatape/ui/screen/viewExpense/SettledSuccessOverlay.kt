@@ -1,6 +1,8 @@
 package dev.ajithgoveas.khatape.ui.screen.viewExpense
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,22 +39,25 @@ import kotlinx.coroutines.delay
 fun SettledSuccessOverlay(onDismiss: () -> Unit) {
     var isVisible by remember { mutableStateOf(false) }
 
+    // Native Compose Spring for perfect bounce physics
     val scale by animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0.5f,
-        animationSpec = tween(
-            durationMillis = 400,
-            easing = { OvershootInterpolator(2f).getInterpolation(it) }),
-        label = "Scale"
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "IconScale"
     )
+
     val alpha by animateFloatAsState(
         targetValue = if (isVisible) 1f else 0f,
         animationSpec = tween(durationMillis = 300),
-        label = "Alpha"
+        label = "BackdropAlpha"
     )
 
     LaunchedEffect(Unit) {
         isVisible = true
-        delay(2000)
+        delay(1800)
         isVisible = false
         delay(300)
         onDismiss()
@@ -61,7 +66,8 @@ fun SettledSuccessOverlay(onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.95f)) // Solid, barely transparent backdrop
+            // Immersive backdrop adapting to light/dark themes natively
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.95f))
             .alpha(alpha),
         contentAlignment = Alignment.Center
     ) {
@@ -69,19 +75,31 @@ fun SettledSuccessOverlay(onDismiss: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.scale(scale)
         ) {
-            Surface(
-                modifier = Modifier.size(100.dp),
-                shape = CircleShape,
-                color = IncomeGreen
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = "Success",
-                    modifier = Modifier.padding(24.dp),
-                    tint = Color.White
-                )
+            Box(contentAlignment = Alignment.Center) {
+                // Outer Pulse Ring
+                Surface(
+                    modifier = Modifier.size(120.dp),
+                    shape = CircleShape,
+                    color = IncomeGreen.copy(alpha = 0.15f)
+                ) {}
+
+                // Inner Solid Checkmark
+                Surface(
+                    modifier = Modifier.size(80.dp),
+                    shape = CircleShape,
+                    color = IncomeGreen
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Success",
+                        modifier = Modifier.padding(16.dp),
+                        tint = Color.White // Explicitly White to pop inside the green
+                    )
+                }
             }
+
             Spacer(modifier = Modifier.height(32.dp))
+
             Text(
                 text = "Settled Successfully",
                 style = MaterialTheme.typography.headlineMedium,
@@ -89,13 +107,5 @@ fun SettledSuccessOverlay(onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground
             )
         }
-    }
-}
-
-// Simple overshoot interpolator for compose (since Android's isn't directly usable in pure compose math easily)
-class OvershootInterpolator(private val tension: Float = 2.0f) {
-    fun getInterpolation(t: Float): Float {
-        val t1 = t - 1.0f
-        return t1 * t1 * ((tension + 1) * t1 + tension) + 1.0f
     }
 }

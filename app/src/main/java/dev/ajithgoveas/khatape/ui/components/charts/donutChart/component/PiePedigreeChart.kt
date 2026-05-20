@@ -67,12 +67,19 @@ internal fun DrawScope.drawPedigreeChart(
         drawLines(ratioLineColor, lineStart, lineEnd, secondLineEnd)
 
         // 2. Draw Arc (Pie vs Donut logic)
+        val gapAngle = if (pieChartData.size > 1 && arcWithAnimation != 0f) 2f else 0f
+        val effectiveSweepAngle = if (arcWithAnimation < 0f) {
+            (arcWithAnimation + gapAngle).coerceAtMost(0f)
+        } else {
+            (arcWithAnimation - gapAngle).coerceAtLeast(0f)
+        }
+
         if (pieChart == ChartTypes.PIE_CHART) {
             scale(1.1f) { // Subtle pop for Pie Charts
                 drawArc(
                     color = pieChartData[index].color,
                     startAngle = startArc,
-                    sweepAngle = arcWithAnimation,
+                    sweepAngle = effectiveSweepAngle,
                     useCenter = true,
                     size = arcSize,
                     topLeft = arcOffset
@@ -82,7 +89,7 @@ internal fun DrawScope.drawPedigreeChart(
             drawArc(
                 color = pieChartData[index].color,
                 startAngle = startArc,
-                sweepAngle = arcWithAnimation,
+                sweepAngle = effectiveSweepAngle,
                 useCenter = false,
                 style = Stroke(arcWidth, cap = StrokeCap.Butt),
                 size = arcSize,

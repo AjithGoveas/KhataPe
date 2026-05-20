@@ -63,6 +63,7 @@ fun DashboardScreen(
     onCustomerClick: (Long) -> Unit = {}
 ) {
     val summaries by viewModel.summaries.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
 
     val balanceState by remember(summaries) {
         derivedStateOf {
@@ -105,7 +106,7 @@ fun DashboardScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AvatarIcon(
-                                    name = "Ajith",
+                                    name = userName,
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -116,7 +117,7 @@ fun DashboardScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "Ajith Goveas",
+                                        text = userName,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onBackground
@@ -171,7 +172,7 @@ fun DashboardScreen(
                                 LineParameters(
                                     label = "Trend",
                                     data = listOf(15.0, 28.0, 12.0, 52.0, 18.0, 38.0, 32.0),
-                                    lineColor = MaterialTheme.colorScheme.primary,
+                                    lineColor = MaterialTheme.colorScheme.onBackground,
                                     lineType = LineType.CURVED_LINE,
                                     lineShadow = true
                                 )
@@ -228,8 +229,8 @@ fun DashboardScreen(
                     }
 
                     AnalyticsCard(
-                        youPaidAmount = totalPayable.toInt(),
-                        theyPaidAmount = totalReceivable.toInt(),
+                        totalPayable = totalPayable.toInt(),
+                        totalReceivable = totalReceivable.toInt(),
                         modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }

@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlin.math.abs
 
-// UI State
+// UI State remains clean and predictive
 data class AnalyticsUiState(
     val overview: BalanceOverview = BalanceOverview(0.0, 0.0, 0.0),
     val budgetLimit: Double = 25000.0,
@@ -51,7 +51,6 @@ class AnalyticsViewModel(
     private val getCashFlowHistoryUseCase: GetCashFlowHistoryUseCase
 ) : ViewModel() {
 
-    // Timeframe filter state
     private val _timeframe = MutableStateFlow(1)
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
@@ -69,26 +68,26 @@ class AnalyticsViewModel(
 
             val generatedInsights = mutableListOf<String>()
 
-            // --- INSIGHT 1: Budget Warnings ---
+            // --- 1. BUDGET INSIGHTS ---
             val budgetUsedPct = if (budgetLimit > 0) (overview.totalPayable / budgetLimit) else 0.0
             when {
-                budgetUsedPct >= 1.0 -> generatedInsights.add("🛑 You have exceeded your budget!")
-                budgetUsedPct >= 0.8 -> generatedInsights.add("⚠️ Nearing budget limit (${(budgetUsedPct * 100).toInt()}% used)")
-                budgetUsedPct > 0.0 -> generatedInsights.add("👍 Budget looks healthy (${(budgetUsedPct * 100).toInt()}% used)")
+                budgetUsedPct >= 1.0 -> generatedInsights.add("🛑 Exceeded monthly budget limit!")
+                budgetUsedPct >= 0.8 -> generatedInsights.add("⚠️ Nearing limit (${(budgetUsedPct * 100).toInt()}% used)")
+                budgetUsedPct > 0.0 -> generatedInsights.add("👍 Budget tracking safe (${(budgetUsedPct * 100).toInt()}% used)")
             }
 
-            // --- INSIGHT 2: Debt & Credit Concentration ---
+            // --- 2. EXPENSE / DEBT INSIGHTS ---
             val topDebt = distributionResult.payableDistribution.maxByOrNull { it.data }
             if (topDebt != null && overview.totalPayable > 0) {
                 val debtPct = (topDebt.data / overview.totalPayable) * 100
                 if (debtPct > 50) {
-                    generatedInsights.add("💳 Heavy reliance on ${topDebt.partName} (${debtPct.toInt()}% of debt)")
+                    generatedInsights.add("💳 Heavy concentration with ${topDebt.partName} (${debtPct.toInt()}%)")
                 } else {
-                    generatedInsights.add("🔥 Highest expense: ${topDebt.partName}")
+                    generatedInsights.add("🔥 Top category: ${topDebt.partName}")
                 }
             }
 
-            // --- INSIGHT 3: Trend Momentum ---
+            // --- 3. CASH MOMENTUM TRENDS ---
             val (trendLine, trendLabels) = when (trendResult) {
                 is TrendResult.Success -> {
                     val data = trendResult.lineParameters.data
@@ -97,9 +96,9 @@ class AnalyticsViewModel(
                         val last = data.last()
                         if (first > 0) {
                             val growth = ((last - first) / first) * 100
-                            if (growth > 5) generatedInsights.add("🚀 Cash flow grew by ${growth.toInt()}%")
+                            if (growth > 5) generatedInsights.add("🚀 Cash flow expanded by ${growth.toInt()}%")
                             else if (growth < -5) generatedInsights.add(
-                                "📉 Cash flow dropped by ${
+                                "📉 Outbound metrics scaled up by ${
                                     abs(
                                         growth.toInt()
                                     )
@@ -113,11 +112,18 @@ class AnalyticsViewModel(
                 is TrendResult.Empty -> null to emptyList()
             }
 
-            // --- INSIGHT 4: Net Balance Status ---
+            // --- 4. BALANCE CHECK ---
             if (overview.netBalance > 0) {
-                generatedInsights.add("🟢 You are in profit overall")
+                generatedInsights.add("🟢 Overall net cash position is positive")
             } else if (overview.netBalance < 0) {
-                generatedInsights.add("🔴 You owe more than you are owed")
+                generatedInsights.add("🔴 Total payable ledger is currently higher")
+            }
+
+            // --- 5. BARCHART SANITY SAFEGUARD ---
+            // If the database returns completely empty list sets, we formulate an empty frame architecture
+            // so the chart rendering class has matching dimensions for legends and labels safely.
+            val safeBarParameters = cashFlowResult.barParameters.ifEmpty {
+                emptyList()
             }
 
             AnalyticsUiState(
@@ -125,11 +131,11 @@ class AnalyticsViewModel(
                 budgetLimit = budgetLimit,
                 netWorthTrend = trendLine,
                 netWorthLabels = trendLabels,
-                cashFlowData = cashFlowResult.barParameters,
+                cashFlowData = safeBarParameters,
                 cashFlowLabels = cashFlowResult.labels,
                 payableDistribution = distributionResult.payableDistribution,
                 receivableDistribution = distributionResult.receivableDistribution,
-                insights = generatedInsights.shuffled(),
+                insights = generatedInsights,
                 selectedTimeframe = timeframe,
                 isLoading = false
             )
@@ -139,7 +145,7 @@ class AnalyticsViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = AnalyticsUiState()
+            initialValue = AnalyticsUiState(isLoading = true)
         )
 
     fun setTimeframe(index: Int) {

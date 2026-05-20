@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.ajithgoveas.khatape.ui.theme.PrimaryBrand
 
 @Composable
 fun LoadingState(
@@ -34,9 +33,9 @@ fun LoadingState(
             // Enhanced Indicator with a background track and rounded caps
             CircularProgressIndicator(
                 modifier = Modifier.size(48.dp),
-                color = PrimaryBrand,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 5.dp,
-                trackColor = PrimaryBrand.copy(alpha = 0.1f),
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 strokeCap = StrokeCap.Round
             )
 

@@ -29,9 +29,11 @@ import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 
 @Composable
 fun AnalyticsCard(
-    youPaidAmount: Int,  // Expense
-    theyPaidAmount: Int, // Income
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    totalPayable: Int,  // Expense
+    totalReceivable: Int, // Income
+    timeframeLabel: String = "week"
+
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -40,8 +42,8 @@ fun AnalyticsCard(
         // Left Card - "Income"
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
-            title = "Income this week",
-            amount = theyPaidAmount,
+            title = "Income this $timeframeLabel",
+            amount = totalReceivable,
             trendText = "+12.8% increase",
             trendIsPositive = true,
             backgroundColor = MaterialTheme.colorScheme.surfaceVariant
@@ -50,8 +52,8 @@ fun AnalyticsCard(
         // Right Card - "Expense"
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
-            title = "Expense this week",
-            amount = youPaidAmount,
+            title = "Expense this $timeframeLabel",
+            amount = totalPayable,
             trendText = "-8.2% decrease",
             trendIsPositive = false,
             backgroundColor = MaterialTheme.colorScheme.surfaceVariant

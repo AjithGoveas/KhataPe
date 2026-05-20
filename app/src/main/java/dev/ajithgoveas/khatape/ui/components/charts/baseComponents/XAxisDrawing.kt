@@ -62,20 +62,21 @@ internal fun <T> DrawScope.xAxisDrawing(
     }
 
     xAxisData.forEachIndexed { index, dataPoint ->
+        val textLayoutResult = textMeasure.measure(
+            text = dataPoint.toString(),
+            style = xAxisStyle
+        )
+        val textWidth = textLayoutResult.size.width
 
-
-        val xLength =
-            (xRegionWidthWithoutSpacing / 3) + (index * (xRegionWidth))
+        val groupCenterPx = (index * xRegionWidth.toPx()) + (xRegionWidthWithoutSpacing.toPx() / 2f)
+        val xLengthPx = groupCenterPx - (textWidth / 2f)
 
         drawContext.canvas.nativeCanvas.apply {
             drawText(
-                textMeasurer = textMeasure,
-                text = dataPoint.toString(),
-                style = xAxisStyle,
-                maxLines = 1,
+                textLayoutResult = textLayoutResult,
                 topLeft = Offset(
-                    xLength.toPx().coerceAtMost(size.width),
-                    (height.value + 10.dp.toPx()).coerceAtMost(size.height)
+                    xLengthPx.coerceAtMost(size.width - textWidth),
+                    height.value + 16.dp.toPx() // Generous vertical padding to prevent clipping
                 )
             )
         }

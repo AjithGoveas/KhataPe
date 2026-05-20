@@ -2,201 +2,173 @@ package dev.ajithgoveas.khatape.ui.screen.editExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-
-import dev.ajithgoveas.khatape.domain.mappers.toDomain
-import dev.ajithgoveas.khatape.domain.model.Friend
-import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.DeleteTransactionUseCase
 import dev.ajithgoveas.khatape.domain.usecase.GetTransactionByIdUseCase
 import dev.ajithgoveas.khatape.domain.usecase.UpdateTransactionUseCase
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-
-data class ExpenseUiState(
-    val friend: Friend? = null,
-    val friendSummary: FriendSummary? = null,
-    val transactionId: Long? = null, // null for new, non-null for edit
+// --- MVI: State ---
+data class EditExpenseUiState(
+    val transactionId: Long? = null,
     val amount: String = "",
-    val amountError: String? = null,
-    val direction: TransactionDirection = TransactionDirection.DEBIT,
+    val isYouPaid: Boolean = true,
     val description: String = "",
-    val dueDate: Long? = null,
+    val tag: String = "General",
     val timestamp: Long = System.currentTimeMillis(),
-    val isLoading: Boolean = false,
-    val isSaving: Boolean = false,
-    val isError: Boolean
-)
-
-sealed class ExpenseEvent {
-    data class AmountChanged(val amount: String) : ExpenseEvent()
-    data class DirectionChanged(val direction: TransactionDirection) : ExpenseEvent()
-    data class DescriptionChanged(val description: String) : ExpenseEvent()
-    data class TimestampChanged(val timestamp: Long) : ExpenseEvent()
-    data class DueDateChanged(val dueDate: Long?) : ExpenseEvent()
-    data class Error(val message: String) : ExpenseEvent()
-    object SaveClicked : ExpenseEvent()
-    object CancelClicked : ExpenseEvent()
-}
-
-data class FormState(
-    val amount: String = "",
-    val amountError: String? = null,
-    val direction: TransactionDirection = TransactionDirection.DEBIT,
-    val description: String = "",
-    val dueDate: Long? = null,
-    val timestamp: Long = System.currentTimeMillis(),
+    val isLoading: Boolean = true,
     val isSaving: Boolean = false
 )
 
+// --- MVI: Intent ---
+sealed class EditExpenseEvent {
+    data class AmountChanged(val amount: String) : EditExpenseEvent()
+    data class DirectionChanged(val isYouPaid: Boolean) : EditExpenseEvent()
+    data class DescriptionChanged(val description: String) : EditExpenseEvent()
+    data class TagChanged(val tag: String) : EditExpenseEvent()
+    data class TimestampChanged(val timestamp: Long) : EditExpenseEvent()
+    object SaveClicked : EditExpenseEvent()
+    object DeleteClicked : EditExpenseEvent() // Assuming you have a delete usecase
+    object CloseClicked : EditExpenseEvent()
+}
 
-@OptIn(ExperimentalCoroutinesApi::class)
+// --- MVI: Side Effects ---
+sealed class EditExpenseSideEffect {
+    object NavigateBack : EditExpenseSideEffect()
+    data class ShowToast(val message: String) : EditExpenseSideEffect()
+}
 
 class EditExpenseViewModel(
     private val getTransactionById: GetTransactionByIdUseCase,
-    private val getFriendById: GetFriendByIdUseCase,
-    private val updateTransaction: UpdateTransactionUseCase
+    private val updateTransaction: UpdateTransactionUseCase,
+    private val deleteTransactionUseCase: DeleteTransactionUseCase
 ) : ViewModel() {
 
-    private val transactionId = MutableStateFlow<Long?>(null)
+    private val _uiState = MutableStateFlow(EditExpenseUiState())
+    val uiState: StateFlow<EditExpenseUiState> = _uiState
 
-    val uiState: StateFlow<ExpenseUiState> = transactionId
-        .map { id ->
-            if (id == null) {
-                flowOf(ExpenseUiState(isLoading = false, isError = true))
-            } else {
-                getTransactionById(id).flatMapLatest { transaction ->
-                    if (transaction == null) {
-                        flowOf(ExpenseUiState(isLoading = false, isError = true))
-                    } else {
-                        getFriendById(transaction.friendId).map { friend ->
-                            ExpenseUiState(
-                                friend = friend?.toDomain(),
-                                transactionId = transaction.id,
-                                amount = transaction.amount.toString(),
-                                direction = transaction.direction,
-                                description = transaction.description,
-                                dueDate = transaction.dueDate,
-                                timestamp = transaction.timestamp,
-                                isLoading = false,
-                                isError = false
-                            )
-                        }
+    private val _sideEffects = Channel<EditExpenseSideEffect>(Channel.BUFFERED)
+    val sideEffects = _sideEffects.receiveAsFlow()
+
+    // Supported Tags mapping
+    private val knownTags =
+        listOf("Food", "Commute", "Entertainment", "Groceries", "Beverage", "General")
+
+    fun loadTransaction(id: Long) {
+        viewModelScope.launch {
+            val transaction = getTransactionById(id).firstOrNull()
+            if (transaction != null) {
+
+                // Unpack the Tag from the description string (e.g., "[Food] Pizza night")
+                var parsedTag = "General"
+                var cleanDesc = transaction.description
+
+                val tagMatch = Regex("\\[(.*?)]\\s*(.*)").find(transaction.description)
+                if (tagMatch != null) {
+                    val potentialTag = tagMatch.groupValues[1]
+                    if (knownTags.contains(potentialTag)) {
+                        parsedTag = potentialTag
+                        cleanDesc = tagMatch.groupValues[2]
                     }
                 }
+
+                val isYouPaid = transaction.direction == TransactionDirection.CREDIT
+
+                val timestamp = transaction.timestamp
+
+                _uiState.update {
+                    it.copy(
+                        transactionId = transaction.id,
+                        amount = transaction.amount.toString(),
+                        isYouPaid = isYouPaid,
+                        description = cleanDesc,
+                        tag = parsedTag,
+                        timestamp = timestamp,
+                        isLoading = false
+                    )
+                }
+            } else {
+                _sideEffects.send(EditExpenseSideEffect.ShowToast("Transaction not found"))
+                _sideEffects.send(EditExpenseSideEffect.NavigateBack)
             }
         }
-        .flatMapLatest { it }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly, // keep hot, avoid restarts
-            initialValue = ExpenseUiState(isLoading = true, isError = false)
-        )
-
-    private val _formState = MutableStateFlow(FormState())
-    val formState: StateFlow<FormState> = _formState
-
-    private val _sideEffects = MutableSharedFlow<EditExpenseSideEffect>()
-    val sideEffects = _sideEffects.asSharedFlow()
-
-    fun setTransactionId(id: Long) {
-        transactionId.value = id
     }
 
-    fun preloadForm() {
-        val state = uiState.value
-        _formState.update {
-            it.copy(
-                amount = state.amount,
-                direction = state.direction,
-                description = state.description,
-                dueDate = state.dueDate,
-                timestamp = state.timestamp
-            )
-        }
-    }
-
-    fun onEvent(event: ExpenseEvent) {
+    fun onEvent(event: EditExpenseEvent) {
         when (event) {
-            is ExpenseEvent.AmountChanged ->
-                _formState.update { it.copy(amount = event.amount, amountError = null) }
-
-            is ExpenseEvent.DirectionChanged ->
-                _formState.update { it.copy(direction = event.direction) }
-
-            is ExpenseEvent.DescriptionChanged ->
-                _formState.update { it.copy(description = event.description) }
-
-            is ExpenseEvent.TimestampChanged ->
-                _formState.update { it.copy(timestamp = event.timestamp) }
-
-            is ExpenseEvent.DueDateChanged ->
-                _formState.update { it.copy(dueDate = event.dueDate) }
-
-            is ExpenseEvent.Error -> handleError(event.message)
-            ExpenseEvent.SaveClicked -> handleSave()
-            ExpenseEvent.CancelClicked -> handleCancel()
+            is EditExpenseEvent.AmountChanged -> _uiState.update { it.copy(amount = event.amount) }
+            is EditExpenseEvent.DirectionChanged -> _uiState.update { it.copy(isYouPaid = event.isYouPaid) }
+            is EditExpenseEvent.DescriptionChanged -> _uiState.update { it.copy(description = event.description) }
+            is EditExpenseEvent.TagChanged -> _uiState.update { it.copy(tag = event.tag) }
+            is EditExpenseEvent.TimestampChanged -> _uiState.update { it.copy(timestamp = event.timestamp) }
+            EditExpenseEvent.SaveClicked -> handleSave()
+            EditExpenseEvent.DeleteClicked -> handleDelete()
+            EditExpenseEvent.CloseClicked -> handleClose()
         }
     }
 
     private fun handleSave() {
-        val id = transactionId.value ?: return
-        val state = formState.value
-        val amount = state.amount.toDoubleOrNull()
+        val state = _uiState.value
+        val txnId = state.transactionId ?: return
+        val amountValue = state.amount.toDoubleOrNull()
 
-        if (amount == null || amount <= 0.0) {
-            _formState.update { it.copy(amountError = "Valid amount is required") }
+        if (amountValue == null || amountValue <= 0.0) {
+            viewModelScope.launch { _sideEffects.send(EditExpenseSideEffect.ShowToast("Enter a valid amount")) }
             return
         }
 
-        _formState.update { it.copy(isSaving = true) }
+        _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
             try {
+                val direction =
+                    if (state.isYouPaid) TransactionDirection.CREDIT else TransactionDirection.DEBIT
+
+                val finalDescription = if (state.description.isNotBlank()) {
+                    "[${state.tag}] ${state.description}"
+                } else {
+                    "[${state.tag}]"
+                }
+
+                val timestamp = state.timestamp
+
                 updateTransaction(
-                    id,
-                    amount,
-                    state.direction,
-                    state.description,
-                    state.dueDate,
-                    state.timestamp
+                    transactionId = txnId,
+                    amount = amountValue,
+                    direction = direction,
+                    description = finalDescription,
+                    dueDate = null,
+                    timestamp = timestamp
                 )
-                _formState.update { it.copy(isSaving = false) }
-                _sideEffects.emit(EditExpenseSideEffect.SaveSuccess(id))
+
+                _sideEffects.send(EditExpenseSideEffect.NavigateBack)
             } catch (e: Exception) {
-                _sideEffects.emit(EditExpenseSideEffect.ShowError("Failed to update expense: ${e.message}"))
+                _sideEffects.send(EditExpenseSideEffect.ShowToast("Update failed: ${e.message}"))
             } finally {
-                _formState.update { it.copy(isSaving = false) }
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
 
-    private fun handleCancel() {
+    private fun handleDelete() {
+        // Implement deleteTransaction usecase call here
         viewModelScope.launch {
-            _sideEffects.emit(EditExpenseSideEffect.Cancelled)
+            try {
+                deleteTransactionUseCase(uiState.value.transactionId ?: return@launch)
+                _sideEffects.send(EditExpenseSideEffect.NavigateBack)
+            } catch (e: Exception) {
+                _sideEffects.send(EditExpenseSideEffect.ShowToast("Delete failed: ${e.message}"))
+            }
         }
     }
 
-    private fun handleError(message: String) {
-        viewModelScope.launch {
-            _sideEffects.emit(EditExpenseSideEffect.ShowError(message))
-        }
+    private fun handleClose() {
+        viewModelScope.launch { _sideEffects.send(EditExpenseSideEffect.NavigateBack) }
     }
-}
-
-sealed class EditExpenseSideEffect {
-    data class SaveSuccess(val transactionId: Long) : EditExpenseSideEffect()
-    data class ShowError(val message: String) : EditExpenseSideEffect()
-    object Cancelled : EditExpenseSideEffect()
 }

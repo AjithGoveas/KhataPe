@@ -1,5 +1,6 @@
 package dev.ajithgoveas.khatape.ui.navigation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -62,9 +63,9 @@ fun BottomNavigationBar(navController: NavController) {
             shape = RoundedCornerShape(36.dp),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 16.dp,
-            border = androidx.compose.foundation.BorderStroke(
+            border = BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
             )
         ) {
             Row(

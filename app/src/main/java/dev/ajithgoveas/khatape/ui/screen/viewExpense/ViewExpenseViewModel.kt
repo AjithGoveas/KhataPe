@@ -2,7 +2,6 @@ package dev.ajithgoveas.khatape.ui.screen.viewExpense
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.Transaction
@@ -15,6 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -22,55 +22,66 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-
-sealed class ViewExpenseSideEffect {
-    data class ShowError(val message: String) : ViewExpenseSideEffect()
-    object NavigateBack : ViewExpenseSideEffect()
-    data class NavigateToEdit(val expenseId: Long) : ViewExpenseSideEffect()
-    object TransactionSettled : ViewExpenseSideEffect()
-}
-
+// --- MVI: State ---
 data class ViewExpenseUiState(
     val transaction: Transaction? = null,
     val friend: Friend? = null,
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val isError: Boolean = false,
-    val isDeleting: Boolean = false
+    val errorMessage: String? = null
 )
 
+// --- MVI: Intent (Events) ---
 sealed class ViewExpenseEvent {
+    data class LoadExpense(val id: Long) : ViewExpenseEvent()
     object DeleteClicked : ViewExpenseEvent()
     object EditClicked : ViewExpenseEvent()
     object SettleClicked : ViewExpenseEvent()
 }
 
+// --- MVI: Side Effects ---
+sealed class ViewExpenseSideEffect {
+    data class ShowToast(val message: String) : ViewExpenseSideEffect()
+    object NavigateBack : ViewExpenseSideEffect()
+    data class NavigateToEdit(val expenseId: Long) : ViewExpenseSideEffect()
+    object TransactionSettled : ViewExpenseSideEffect()
+}
 
-class ViewExpenseViewModel (
+@OptIn(ExperimentalCoroutinesApi::class)
+class ViewExpenseViewModel(
     private val getTransactionByIdUseCase: GetTransactionByIdUseCase,
     private val getFriendByIdUseCase: GetFriendByIdUseCase,
     private val deleteTransactionUseCase: DeleteTransactionUseCase,
     private val settleTransactionUseCase: SettleTransactionUseCase
 ) : ViewModel() {
 
-    private val expenseId = MutableStateFlow<Long?>(null)
+    private val _expenseId = MutableStateFlow<Long?>(null)
 
     private val _sideEffects = Channel<ViewExpenseSideEffect>(Channel.BUFFERED)
     val sideEffects = _sideEffects.receiveAsFlow()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<ViewExpenseUiState> = expenseId
+    // Single Source of Truth: State reacts directly to DB changes
+    val uiState: StateFlow<ViewExpenseUiState> = _expenseId
         .flatMapLatest { id ->
             if (id == null) {
-                flowOf(ViewExpenseUiState(isLoading = false, isError = true))
+                flowOf(
+                    ViewExpenseUiState(
+                        isLoading = false,
+                        isError = true,
+                        errorMessage = "Invalid ID"
+                    )
+                )
             } else {
-                // Step 1: Observe the Transaction Flow (Hot from Room)
                 getTransactionByIdUseCase(id).flatMapLatest { transaction ->
                     if (transaction == null) {
-                        flowOf(ViewExpenseUiState(isLoading = false, isError = true))
+                        flowOf(
+                            ViewExpenseUiState(
+                                isLoading = false,
+                                isError = true,
+                                errorMessage = "Transaction not found"
+                            )
+                        )
                     } else {
-                        // Step 2: Directly map the Friend data into the state.
-                        // By mapping here, we ensure that every time 'transaction' emits
-                        // (like when isSettled changes), this block produces a NEW UiState.
                         getFriendByIdUseCase(transaction.friendId).map { friend ->
                             ViewExpenseUiState(
                                 transaction = transaction,
@@ -83,18 +94,24 @@ class ViewExpenseViewModel (
                 }
             }
         }
+        .catch { e ->
+            emit(
+                ViewExpenseUiState(
+                    isLoading = false,
+                    isError = true,
+                    errorMessage = e.message
+                )
+            )
+        }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000), // Started eagerly so updates are never missed
+            started = SharingStarted.WhileSubscribed(5000),
             initialValue = ViewExpenseUiState(isLoading = true)
         )
 
-    fun setExpenseId(id: Long) {
-        expenseId.value = id
-    }
-
     fun onEvent(event: ViewExpenseEvent) {
         when (event) {
+            is ViewExpenseEvent.LoadExpense -> _expenseId.value = event.id
             ViewExpenseEvent.DeleteClicked -> handleDelete()
             ViewExpenseEvent.EditClicked -> handleEdit()
             ViewExpenseEvent.SettleClicked -> handleSettle()
@@ -107,16 +124,14 @@ class ViewExpenseViewModel (
 
         viewModelScope.launch {
             try {
-                // Result triggers the side effect, but the UI update comes
-                // automatically through the reactive Flow above.
                 val result = settleTransactionUseCase(transactionId = transaction.id)
                 if (result > 0) {
                     _sideEffects.send(ViewExpenseSideEffect.TransactionSettled)
                 } else {
-                    _sideEffects.send(ViewExpenseSideEffect.ShowError("Could not settle transaction."))
+                    _sideEffects.send(ViewExpenseSideEffect.ShowToast("Could not settle transaction."))
                 }
             } catch (e: Exception) {
-                _sideEffects.send(ViewExpenseSideEffect.ShowError("Error: ${e.message}"))
+                _sideEffects.send(ViewExpenseSideEffect.ShowToast("Error: ${e.message}"))
             }
         }
     }
@@ -128,7 +143,7 @@ class ViewExpenseViewModel (
                 deleteTransactionUseCase(transaction.id)
                 _sideEffects.send(ViewExpenseSideEffect.NavigateBack)
             } catch (_: Exception) {
-                _sideEffects.send(ViewExpenseSideEffect.ShowError("Failed to delete transaction."))
+                _sideEffects.send(ViewExpenseSideEffect.ShowToast("Failed to delete transaction."))
             }
         }
     }

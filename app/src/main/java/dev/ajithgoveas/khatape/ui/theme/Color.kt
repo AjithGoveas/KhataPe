@@ -2,34 +2,23 @@ package dev.ajithgoveas.khatape.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// --- CORE BRAND ---
-val PrimaryBrand = Color(0xFF6366F1) // Vibrant Indigo (Matches the premium tags)
-val PrimaryBrandVariant = Color(0xFF4F46E5)
+// --- STARK MONOCHROME FOUNDATIONS ---
+val PureWhite = Color(0xFFFFFFFF)
+val PureBlack = Color(0xFF000000)
 
-// --- MINIMALIST DARK THEME ---
-val AppDarkBackground = Color(0xFF141416) // Premium deep black (Used for top headers)
-val SurfaceDark = AppDarkBackground       // Elevated dark gray (Used for icons/search on dark bg)
-val OutlineDark = Color(0xFF2C2C35)       // Subtle borders
+// --- CLINICAL FINTECH GREYS (SHADCN INSPIRATION) ---
+val NeutralDarkBg = Color(0xFF121214)     // Deep velvet black for top immersive headers
+val NeutralCardDark = Color(0xFF1A1A1E)   // Elevated container surfaces in dark mode
+val NeutralCardLight = Color(0xFFF4F5F9)  // Soft slate-grey container fills for light mode panels
 
-// --- MINIMALIST LIGHT THEME ---
-val AppLightBackground = Color(0xFFF8F9FE)   // Very cool, ultra-light gray/blue
-val SurfaceLight = Color.White     // Pure white cards
-val OutlineLight = Color(0xFFF0F0F5)      // Extremely subtle borders
+val BorderLight = Color(0xFFE4E4E7)       // Crisp light border split lines
+val BorderDark = Color(0xFF27272A)        // Structural dark border boundaries
 
-// --- SEMANTIC COLORS ---
-val IncomeGreen = Color(0xFF10B981)       // Modern vibrant teal/green
-val ExpenseRed = Color(0xFFFB7185)        // Modern soft coral/red
-val WarningAmber = Color(0xFFF59E0B)
+// --- MUTED METADATA DESIGN TYPOGRAPHY ---
+val TextMutedLight = Color(0xFF71717A)    // Cool zinc gray text for subtitles/dates
+val TextMutedDark = Color(0xFFA1A1AA)     // Soft light-zinc text for dark mode details
 
-// --- TEXT COLORS ---
-val TextHighDark = Color.White
-val TextMediumDark = Color(0xFF8888A0)    // Soft lavender-grey text
-
-val TextHighLight = Color(0xFF1E1E2D)     // Deep ink-black for high contrast
-val TextMediumLight = Color(0xFF8888A0)
-
-// --- CUSTOM SOFT BACKGROUNDS (For Tags & Analytics) ---
-val SoftPurpleContainer = Color(0xFFF4F0FE)
-val SoftPurpleContent = Color(0xFF7B68EE)
-val SoftBlueContainer = Color(0xFFEFF1FA)
-val SoftGreyContainer = Color(0xFFF5F5F9)
+// --- FINTECH SEMANTIC ACCENTS ---
+val IncomeGreen = Color(0xFF10B981)       // Energetic modern green for credit numbers
+val ExpenseRed = Color(0xFFEF4444)        // Energetic modern red for debit numbers
+val ModernPurpleAccent = Color(0xFF6B58F5) // Selected state tags / Special feature highlights

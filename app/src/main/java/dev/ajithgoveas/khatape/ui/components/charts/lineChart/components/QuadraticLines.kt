@@ -53,7 +53,7 @@ internal fun DrawScope.drawQuarticLineWithShadow(
             drawPath(
                 path = fillPath, brush = Brush.verticalGradient(
                     colors = listOf(
-                        line.lineColor.copy(alpha = .3f), Color.Transparent
+                        line.lineColor.copy(alpha = 0.5f), Color.Transparent // Enhanced from 0.3f for bolder Shadcn area chart feel
                     ), endY = (size.height.toDp() - spacingY).toPx()
                 )
             )

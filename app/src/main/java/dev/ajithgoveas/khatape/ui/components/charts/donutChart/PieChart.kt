@@ -146,12 +146,6 @@ private fun DrawPieChart(
                     minValue = minValue,
                     pieChart = ChartTypes.PIE_CHART
                 )
-
-                // Render outer guide circle (slightly transparent for a modern feel)
-                draPieCircle(
-                    circleColor = outerCircularColor.copy(alpha = 0.4f),
-                    radiusRatioCircle = (minValue / 2f) + (arcWidth / 1.5f)
-                )
             }
     )
 }

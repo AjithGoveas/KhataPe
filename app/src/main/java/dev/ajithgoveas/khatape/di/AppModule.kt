@@ -41,6 +41,13 @@ import dev.ajithgoveas.khatape.ui.screen.friends.CreateFriendViewModel
 import dev.ajithgoveas.khatape.ui.screen.friends.FriendsViewModel
 import dev.ajithgoveas.khatape.ui.screen.settings.SettingsViewModel
 import dev.ajithgoveas.khatape.ui.screen.viewExpense.ViewExpenseViewModel
+import dev.ajithgoveas.khatape.data.local.datastore.AuthDataStoreManager
+import dev.ajithgoveas.khatape.domain.repository.AuthRepository
+import dev.ajithgoveas.khatape.data.repository.AuthRepositoryImpl
+import dev.ajithgoveas.khatape.domain.usecase.auth.RegisterUserUseCase
+import dev.ajithgoveas.khatape.domain.usecase.auth.LoginUserUseCase
+import dev.ajithgoveas.khatape.domain.usecase.auth.CheckAuthStatusUseCase
+import dev.ajithgoveas.khatape.ui.screen.auth.AuthViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.core.module.dsl.factoryOf
@@ -73,6 +80,8 @@ val appModule = module {
     singleOf(::TransactionRepository)
     singleOf(::FriendSummaryRepository)
     singleOf(::ReminderRepositoryImpl) bind ReminderRepository::class
+    singleOf(::AuthDataStoreManager)
+    singleOf(::AuthRepositoryImpl) bind AuthRepository::class
 
     // WorkManager
     single { WorkManager.getInstance(androidContext()) }
@@ -97,6 +106,9 @@ val appModule = module {
     factoryOf(::GetCashFlowHistoryUseCase)
     factoryOf(::ScheduleReminderUseCase)
     factoryOf(::GetUserBudgetUseCase)
+    factoryOf(::RegisterUserUseCase)
+    factoryOf(::LoginUserUseCase)
+    factoryOf(::CheckAuthStatusUseCase)
 
     // ViewModels
     viewModelOf(::DashboardViewModel)
@@ -108,6 +120,7 @@ val appModule = module {
     viewModelOf(::ViewExpenseViewModel)
     viewModelOf(::AnalyticsViewModel)
     viewModelOf(::SettingsViewModel)
+    viewModelOf(::AuthViewModel)
 
     // Workers
     workerOf(::SettleTransactionWorker)
