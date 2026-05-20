@@ -1,4 +1,4 @@
-package dev.ajithgoveas.khatape.domain.usecase
+package dev.ajithgoveas.khatape.domain.usecase.transaction
 
 import dev.ajithgoveas.khatape.data.repository.TransactionRepository
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection

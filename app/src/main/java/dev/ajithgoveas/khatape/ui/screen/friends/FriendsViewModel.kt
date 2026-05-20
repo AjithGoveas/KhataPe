@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummariesUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendSummariesUseCase
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn

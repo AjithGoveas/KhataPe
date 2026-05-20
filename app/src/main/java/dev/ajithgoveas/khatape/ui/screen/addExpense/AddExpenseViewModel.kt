@@ -3,7 +3,7 @@ package dev.ajithgoveas.khatape.ui.screen.addExpense
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
-import dev.ajithgoveas.khatape.domain.usecase.AddTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.AddTransactionUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

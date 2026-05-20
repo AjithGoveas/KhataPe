@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.Transaction
-import dev.ajithgoveas.khatape.domain.usecase.DeleteTransactionUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetTransactionByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.SettleTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.DeleteTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.GetTransactionByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.SettleTransactionUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow

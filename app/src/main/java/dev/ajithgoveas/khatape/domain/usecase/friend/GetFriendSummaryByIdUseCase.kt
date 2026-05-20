@@ -1,4 +1,4 @@
-package dev.ajithgoveas.khatape.domain.usecase
+package dev.ajithgoveas.khatape.domain.usecase.friend
 
 import dev.ajithgoveas.khatape.data.repository.FriendSummaryRepository
 import dev.ajithgoveas.khatape.domain.model.FriendSummary

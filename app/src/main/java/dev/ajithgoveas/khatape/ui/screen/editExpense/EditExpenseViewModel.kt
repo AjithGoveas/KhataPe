@@ -3,9 +3,9 @@ package dev.ajithgoveas.khatape.ui.screen.editExpense
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
-import dev.ajithgoveas.khatape.domain.usecase.DeleteTransactionUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetTransactionByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.UpdateTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.DeleteTransactionUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.GetTransactionByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.UpdateTransactionUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -3,7 +3,7 @@ package dev.ajithgoveas.khatape.ui.screen.friends
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
-import dev.ajithgoveas.khatape.domain.usecase.CreateFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.CreateFriendUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch

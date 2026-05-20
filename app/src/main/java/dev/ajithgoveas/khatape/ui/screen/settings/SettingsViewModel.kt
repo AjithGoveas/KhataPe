@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.ajithgoveas.khatape.data.repository.SettingsRepository
 import dev.ajithgoveas.khatape.domain.repository.AuthRepository
 import dev.ajithgoveas.khatape.domain.repository.AuthState
-import dev.ajithgoveas.khatape.domain.usecase.DeleteAllUseCase
+import dev.ajithgoveas.khatape.domain.usecase.settings.DeleteAllUseCase
 import dev.ajithgoveas.khatape.domain.usecase.auth.CheckAuthStatusUseCase
 import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import kotlinx.coroutines.flow.SharingStarted

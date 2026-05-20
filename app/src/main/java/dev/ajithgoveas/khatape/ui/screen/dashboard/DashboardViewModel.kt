@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummariesUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendSummariesUseCase
 import dev.ajithgoveas.khatape.domain.usecase.auth.CheckAuthStatusUseCase
 import dev.ajithgoveas.khatape.domain.repository.AuthState
 import kotlinx.coroutines.flow.SharingStarted

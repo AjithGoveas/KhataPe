@@ -6,10 +6,10 @@ import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.model.Transaction
-import dev.ajithgoveas.khatape.domain.usecase.DeleteFriendUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetFriendSummaryByIdUseCase
-import dev.ajithgoveas.khatape.domain.usecase.GetTransactionsForFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.DeleteFriendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendSummaryByIdUseCase
+import dev.ajithgoveas.khatape.domain.usecase.transaction.GetTransactionsForFriendUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
