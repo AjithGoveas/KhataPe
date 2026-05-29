@@ -794,6 +794,12 @@ private fun ReminderScheduleDialog(
         title = { Text("Set Reminder") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // In 1 minute
+                ReminderOptionButton(
+                    label = "In 1 minute",
+                    isSelected = selectedOption == "1min",
+                    onClick = { selectedOption = "1min" }
+                )
                 // In 1 hour
                 ReminderOptionButton(
                     label = "In 1 hour",
@@ -818,6 +824,7 @@ private fun ReminderScheduleDialog(
             Button(
                 onClick = {
                     val delayMillis = when (selectedOption) {
+                        "1min" -> TimeUnit.MINUTES.toMillis(1)
                         "1h" -> TimeUnit.HOURS.toMillis(1)
                         "tomorrow" -> TimeUnit.DAYS.toMillis(1)
                         "3days" -> TimeUnit.DAYS.toMillis(3)
