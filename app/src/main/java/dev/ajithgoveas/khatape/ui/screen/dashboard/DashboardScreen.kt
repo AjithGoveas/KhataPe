@@ -4,6 +4,8 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
+import dev.ajithgoveas.khatape.domain.usecase.analytics.TrendResult
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
@@ -72,6 +75,7 @@ fun DashboardScreen(
     val summaries by viewModel.summaries.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val hasSeenRationale by viewModel.hasSeenNotificationRationale.collectAsStateWithLifecycle()
+    val netWorthTrendState by viewModel.netWorthTrend.collectAsStateWithLifecycle()
 
     var showRationale by remember(hasSeenRationale) { mutableStateOf(!hasSeenRationale) }
 
@@ -81,6 +85,18 @@ fun DashboardScreen(
             viewModel.onNotificationRationaleAction(granted)
         }
     )
+
+    val fallbackXAxisLabels = remember {
+        val formatter = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
+        val calendar = java.util.Calendar.getInstance()
+        val list = mutableListOf<String>()
+        calendar.add(java.util.Calendar.DAY_OF_YEAR, -6)
+        for (i in 0..6) {
+            list.add(formatter.format(calendar.time))
+            calendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        list
+    }
 
     val balanceState by remember(summaries) {
         derivedStateOf {
@@ -177,24 +193,98 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.height(32.dp))
 
+                    val (lineParams, xAxisLabels) = when (val trend = netWorthTrendState) {
+                        is TrendResult.Success -> {
+                            val sdf = java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault())
+                            val dayNameFormatter = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
+                            
+                            val trendPoints = trend.labels.zip(trend.lineParameters.data).mapNotNull { (lbl, valStr) ->
+                                try {
+                                    val parsedDate = sdf.parse(lbl)
+                                    if (parsedDate != null) {
+                                        val cal = java.util.Calendar.getInstance()
+                                        cal.time = parsedDate
+                                        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                                        cal.set(java.util.Calendar.YEAR, currentYear)
+                                        cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
+                                        cal.set(java.util.Calendar.MINUTE, 59)
+                                        cal.set(java.util.Calendar.SECOND, 59)
+                                        cal.timeInMillis to valStr
+                                    } else null
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }.sortedBy { it.first }
+
+                            val consecutiveData = mutableListOf<Double>()
+                            val consecutiveLabels = mutableListOf<String>()
+
+                            val cal = java.util.Calendar.getInstance()
+                            cal.add(java.util.Calendar.DAY_OF_YEAR, -6)
+
+                            var lastBalance = 0.0
+                            val windowStartMillis = cal.run {
+                                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                set(java.util.Calendar.MINUTE, 0)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                                timeInMillis
+                            }
+
+                            val pointBeforeWindow = trendPoints.lastOrNull { it.first < windowStartMillis }
+                            if (pointBeforeWindow != null) {
+                                lastBalance = pointBeforeWindow.second
+                            }
+
+                            for (i in 0..6) {
+                                val dayEnd = cal.run {
+                                    set(java.util.Calendar.HOUR_OF_DAY, 23)
+                                    set(java.util.Calendar.MINUTE, 59)
+                                    set(java.util.Calendar.SECOND, 59)
+                                    set(java.util.Calendar.MILLISECOND, 999)
+                                    timeInMillis
+                                }
+
+                                val latestPointBeforeOrOnDay = trendPoints.lastOrNull { it.first <= dayEnd }
+                                if (latestPointBeforeOrOnDay != null) {
+                                    lastBalance = latestPointBeforeOrOnDay.second
+                                }
+
+                                consecutiveData.add(lastBalance)
+                                consecutiveLabels.add(dayNameFormatter.format(cal.time))
+                                
+                                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                            }
+
+                            val params = trend.lineParameters.copy(
+                                data = consecutiveData,
+                                lineColor = MaterialTheme.colorScheme.onBackground
+                            )
+                            params to consecutiveLabels
+                        }
+                        is TrendResult.Empty -> {
+                            LineParameters(
+                                label = "Trend",
+                                data = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                                lineColor = MaterialTheme.colorScheme.onBackground,
+                                lineType = LineType.CURVED_LINE,
+                                lineShadow = true
+                            ) to fallbackXAxisLabels
+                        }
+                    }
+
                     // --- IMMERSIVE LINE CHART (Stretches Wider) ---
-                    Box(
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(800)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp) // Slightly taller for better visualization
                             .padding(horizontal = 8.dp) // Minimal horizontal padding for immersive effect
                     ) {
                         LineChart(
-                            linesParameters = listOf(
-                                LineParameters(
-                                    label = "Trend",
-                                    data = listOf(15.0, 28.0, 12.0, 52.0, 18.0, 38.0, 32.0),
-                                    lineColor = MaterialTheme.colorScheme.onBackground,
-                                    lineType = LineType.CURVED_LINE,
-                                    lineShadow = true
-                                )
-                            ),
-                            xAxisData = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                            linesParameters = listOf(lineParams),
+                            xAxisData = xAxisLabels,
                             isGrid = false,
                             showYAxis = false,
                             showXAxis = true,
@@ -227,6 +317,7 @@ fun DashboardScreen(
                     }
                 }
             }
+
 
             // --- BRIDGING SECTION ---
             item {
@@ -285,7 +376,8 @@ fun DashboardScreen(
                 items(summaries, key = { it.friendId }) { summary ->
                     DesignTransactionItem(
                         summary = summary,
-                        onClick = { onCustomerClick(summary.friendId) }
+                        onClick = { onCustomerClick(summary.friendId) },
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -311,7 +403,11 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
+private fun DesignTransactionItem(
+    summary: FriendSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val netBalance = summary.totalCredit - summary.totalDebit
     val isPositive = netBalance > 0
     val isSettled = netBalance == 0.0
@@ -325,7 +421,7 @@ private fun DesignTransactionItem(summary: FriendSummary, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier

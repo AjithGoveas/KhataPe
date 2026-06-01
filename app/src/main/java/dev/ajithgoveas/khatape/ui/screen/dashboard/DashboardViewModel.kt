@@ -7,6 +7,8 @@ import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendSummariesUseCase
 import dev.ajithgoveas.khatape.domain.usecase.auth.CheckAuthStatusUseCase
 import dev.ajithgoveas.khatape.domain.repository.AuthState
+import dev.ajithgoveas.khatape.domain.usecase.analytics.GetNetWorthTrendUseCase
+import dev.ajithgoveas.khatape.domain.usecase.analytics.TrendResult
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -16,8 +18,16 @@ import kotlinx.coroutines.launch
 class DashboardViewModel(
     getFriendSummariesUseCase: GetFriendSummariesUseCase,
     checkAuthStatusUseCase: CheckAuthStatusUseCase,
+    getNetWorthTrendUseCase: GetNetWorthTrendUseCase,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
+
+    val netWorthTrend: StateFlow<TrendResult> = getNetWorthTrendUseCase(timeframeIndex = 0)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TrendResult.Empty
+        )
 
     val summaries: StateFlow<List<FriendSummary>> = getFriendSummariesUseCase()
         .stateIn(

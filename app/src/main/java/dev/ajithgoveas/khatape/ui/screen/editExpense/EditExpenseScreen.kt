@@ -44,11 +44,13 @@ fun EditExpenseScreen(
         LoadingState(modifier = Modifier.fillMaxSize())
     } else {
         ExpenseForm(
+            modifier = Modifier.fillMaxSize(),
             initialAmount = uiState.amount.toDoubleOrNull() ?: 0.0,
             initialIsYouPaid = uiState.isYouPaid,
             initialDescription = uiState.description,
             initialTag = uiState.tag,
             isEditMode = true,
+            isLoading = uiState.isSaving,
             // Re-route the form actions directly into the MVI Intent stream
             onSave = { amount, isYouPaid, description, tag, timestamp ->
                 viewModel.onEvent(EditExpenseEvent.AmountChanged(amount.toString()))

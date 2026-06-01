@@ -17,6 +17,9 @@ class PreferenceManager(
     private val _budgetFlow = MutableStateFlow(loadBudget())
     val budgetFlow = _budgetFlow.asStateFlow()
 
+    private val _onboardingCompletedFlow = MutableStateFlow(loadOnboardingCompleted())
+    val onboardingCompletedFlow = _onboardingCompletedFlow.asStateFlow()
+
     fun saveTheme(theme: AppTheme) {
         prefs.edit { putString("theme_key", theme.name) }
         _themeFlow.value = theme
@@ -34,5 +37,14 @@ class PreferenceManager(
 
     private fun loadBudget(): Double {
         return prefs.getFloat("budget_limit", 25000.0f).toDouble()
+    }
+
+    fun completeOnboarding() {
+        prefs.edit { putBoolean("onboarding_completed", true) }
+        _onboardingCompletedFlow.value = true
+    }
+
+    private fun loadOnboardingCompleted(): Boolean {
+        return prefs.getBoolean("onboarding_completed", false)
     }
 }

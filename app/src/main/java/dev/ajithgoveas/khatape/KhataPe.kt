@@ -31,6 +31,8 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun KhataPe(
     isLoggedIn: Boolean,
+    isOnboardingCompleted: Boolean,
+    onCompleteOnboarding: () -> Unit,
     navController: NavHostController = rememberNavController(),
     initialViewExpenseId: Long? = null,
     initialFriendDetailId: Long? = null
@@ -58,11 +60,16 @@ fun KhataPe(
         exitTransition = { fadeOut(animationSpec = tween(400)) }
     ) {
         // Auth Graph
-        navigation<Route.AuthGraph>(startDestination = Route.Onboarding) {
+        navigation<Route.AuthGraph>(
+            startDestination = if (isOnboardingCompleted) Route.Login else Route.Onboarding
+        ) {
             composable<Route.Onboarding> {
                 OnboardingScreen(
-                    onNavigateToSignUp = {
-                        navController.navigate(Route.SignUp)
+                    onCompleteOnboarding = {
+                        onCompleteOnboarding()
+                        navController.navigate(Route.Login) {
+                            popUpTo(Route.Onboarding) { inclusive = true }
+                        }
                     }
                 )
             }

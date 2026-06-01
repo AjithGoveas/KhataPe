@@ -254,9 +254,13 @@ fun FriendsScreen(
                     item { EmptyState() }
                 } else {
                     items(processedSummaries, key = { it.friendId }) { summary ->
-                        FriendCard(summary = summary) {
-                            navController.navigate(Route.FriendDetail(summary.friendId))
-                        }
+                        FriendCard(
+                            summary = summary,
+                            onClick = {
+                                navController.navigate(Route.FriendDetail(summary.friendId))
+                            },
+                            modifier = Modifier.animateItem()
+                        )
                     }
                 }
             }
@@ -458,7 +462,11 @@ private fun FilterPill(
 }
 
 @Composable
-fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
+fun FriendCard(
+    summary: FriendSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val netBalance = summary.totalCredit - summary.totalDebit
     val accentColor = when {
         netBalance > 0 -> IncomeGreen
@@ -469,7 +477,7 @@ fun FriendCard(summary: FriendSummary, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier

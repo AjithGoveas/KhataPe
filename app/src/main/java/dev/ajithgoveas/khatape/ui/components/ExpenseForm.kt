@@ -1,13 +1,18 @@
 package dev.ajithgoveas.khatape.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -40,11 +46,13 @@ import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,9 +72,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
 import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 import java.time.Instant
@@ -87,12 +99,14 @@ val QuickTags = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpenseForm(
+    modifier: Modifier = Modifier,
     initialAmount: Double = 0.0,
     initialIsYouPaid: Boolean = true,
     initialDescription: String = "",
     initialTag: String = "General",
     initialTimestamp: Long = System.currentTimeMillis(),
     isEditMode: Boolean = false,
+    isLoading: Boolean = false,
     onSave: (amount: Double, isYouPaid: Boolean, description: String, tag: String, timestamp: Long) -> Unit,
     onDelete: (() -> Unit)? = null,
     onClose: () -> Unit
@@ -108,6 +122,13 @@ fun ExpenseForm(
     var description by remember { mutableStateOf(initialDescription) }
     var selectedDateMillis by remember { mutableLongStateOf(initialTimestamp) }
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val haptic = LocalHapticFeedback.current
+
+    // Sequential Entrance Animations
+    val visibleState = remember {
+        MutableTransitionState(initialState = false).apply { targetState = true }
+    }
 
     val accentColor by animateColorAsState(
         targetValue = if (isYouPaid) IncomeGreen else ExpenseRed,
@@ -163,276 +184,337 @@ fun ExpenseForm(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // --- 1. DARK HEADER ---
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 48.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .clickable { onClose() },
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-                }
-
-                if (isEditMode && onDelete != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .clickable { onDelete() },
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        onClick = { onClose() }
                     ) {
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
-                            contentDescription = "Delete",
-                            tint = ExpenseRed
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.ChevronLeft,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    if (isEditMode && onDelete != null) {
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = ExpenseRed.copy(alpha = 0.1f),
+                            onClick = { onDelete() }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete",
+                                    tint = ExpenseRed,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-
-        // --- 2. WHITE BOTTOM SHEET (Scrollable Form) ---
-        Surface(
+    ) { innerPadding ->
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            color = MaterialTheme.colorScheme.surface
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
         ) {
+            // --- 1. IMMERSIVE HEADER CONTENT ---
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 24.dp)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
             ) {
-
-                Text(
-                    text = if (isEditMode) "Edit expense" else "Add new expense",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (isEditMode) "Update transaction details." else "Add an expense manually.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Amount Field
-                BasicTextField(
-                    value = amountStr,
-                    onValueChange = {
-                        if (it.length <= 8) amountStr = it.filter { char -> char.isDigit() }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = MaterialTheme.typography.titleLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Black
-                    ),
-                    cursorBrush = SolidColor(accentColor),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(16.dp)
-                        )
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    decorationBox = { innerTextField ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "₹ ",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = if (amountStr.isEmpty()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
-                            )
-                            if (amountStr.isEmpty()) {
-                                Text(
-                                    "Enter amount",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                            innerTextField()
-                        }
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Who Paid Toggle
-                DirectionSegmentedControl(
-                    isYouPaid = isYouPaid,
-                    onToggle = { isYouPaid = it },
-                    activeColor = accentColor,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Text(
-                    text = "Select expense type",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                AnimatedVisibility(
+                    visibleState = visibleState,
+                    enter = fadeIn(spring()) + slideInVertically { -20 }
                 ) {
-                    items(QuickTags) { tag ->
-                        CircularTagItem(
-                            tag = tag,
-                            isSelected = selectedTag == tag,
-                            activeColor = MaterialTheme.colorScheme.primary,
-                            onClick = { selectedTag = tag }
+                    Column {
+                        Text(
+                            text = if (isEditMode) "Edit Expense" else "Add Expense",
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-1).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (isEditMode) "Update transaction details." else "Record a new transaction manually.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Row(
+            // --- 2. INTERACTIVE FORM PANEL ---
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp
+            ) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(32.dp)
                 ) {
-                    Text(
-                        text = "Add notes",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.clickable { showDatePicker = true }
+                    // Amount Section
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(tween(800, 100)) + slideInVertically { 30 }
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.CalendarToday,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
+                        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                             Text(
-                                formattedDate,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Enter Amount",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            BasicTextField(
+                                value = amountStr,
+                                onValueChange = {
+                                    if (it.length <= 8) {
+                                        amountStr = it.filter { char -> char.isDigit() }
+                                        if (amountStr.isNotEmpty()) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = MaterialTheme.typography.displayMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-1).sp
+                                ),
+                                cursorBrush = SolidColor(accentColor),
+                                modifier = Modifier.fillMaxWidth(),
+                                decorationBox = { innerTextField ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            "₹ ",
+                                            style = MaterialTheme.typography.displayMedium.copy(
+                                                fontWeight = FontWeight.Black,
+                                                color = if (amountStr.isEmpty()) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f) else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        )
+                                        Box {
+                                            if (amountStr.isEmpty()) {
+                                                Text(
+                                                    "0",
+                                                    style = MaterialTheme.typography.displayMedium.copy(
+                                                        fontWeight = FontWeight.Black,
+                                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                                    )
+                                                )
+                                            }
+                                            innerTextField()
+                                        }
+                                    }
+                                }
                             )
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    // Who Paid Toggle
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(tween(800, 200)) + slideInVertically { 30 }
+                    ) {
+                        DirectionSegmentedControl(
+                            isYouPaid = isYouPaid,
+                            onToggle = { 
+                                isYouPaid = it
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            activeColor = accentColor,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                    }
 
-                BasicTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .height(120.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(16.dp)
-                        )
-                        .padding(16.dp),
-                    decorationBox = { innerTextField ->
-                        Box(contentAlignment = Alignment.TopStart) {
-                            if (description.isEmpty()) {
+                    // Tags Section
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(tween(800, 300)) + slideInVertically { 30 }
+                    ) {
+                        Column {
+                            Text(
+                                text = "Category",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                contentPadding = PaddingValues(horizontal = 24.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(QuickTags) { tag ->
+                                    CircularTagItem(
+                                        tag = tag,
+                                        isSelected = selectedTag == tag,
+                                        activeColor = MaterialTheme.colorScheme.primary,
+                                        onClick = { 
+                                            selectedTag = tag
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Notes & Date Section
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(tween(800, 400)) + slideInVertically { 30 }
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    "Write a description...",
-                                    color = MaterialTheme.colorScheme.outline
+                                    text = "Additional Notes",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    onClick = { showDatePicker = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CalendarToday,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            formattedDate,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Black,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            BasicTextField(
+                                value = description,
+                                onValueChange = { description = it },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    lineHeight = 24.sp
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                        RoundedCornerShape(20.dp)
+                                    )
+                                    .padding(20.dp),
+                                decorationBox = { innerTextField ->
+                                    Box {
+                                        if (description.isEmpty()) {
+                                            Text(
+                                                "What was this for?",
+                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    // Save Button
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(tween(800, 500)) + slideInVertically { 30 }
+                    ) {
+                        Button(
+                            onClick = {
+                                val amount = amountStr.toDoubleOrNull() ?: 0.0
+                                if (amount > 0) {
+                                    val finalDescription = if (description.isNotBlank()) description.trim() else selectedTag.name
+                                    onSave(amount, isYouPaid, finalDescription, selectedTag.name, selectedDateMillis)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .padding(horizontal = 24.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(24.dp),
+                            enabled = !isLoading && amountStr.isNotEmpty(),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 4.dp)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 3.dp
+                                )
+                            } else {
+                                Text(
+                                    text = if (isEditMode) "Save Changes" else "Add Expense",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.5.sp
                                 )
                             }
-                            innerTextField()
                         }
                     }
-                )
 
-                Spacer(modifier = Modifier.height(40.dp))
-
-                Button(
-                    onClick = {
-                        val amount = amountStr.toDoubleOrNull() ?: 0.0
-                        if (amount > 0) {
-                            // SMART FALLBACK: Use tag name if description is empty
-                            val finalDescription =
-                                if (description.isNotBlank()) description.trim() else selectedTag.name
-
-                            onSave(
-                                amount,
-                                isYouPaid,
-                                finalDescription,
-                                selectedTag.name,
-                                selectedDateMillis
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Text(
-                        text = if (isEditMode) "Save changes" else "Add expense",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-
-                Spacer(modifier = Modifier.height(32.dp))
             }
         }
     }
@@ -477,7 +559,7 @@ private fun CircularTagItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = onClick
         )
@@ -487,7 +569,7 @@ private fun CircularTagItem(
             color = bgColor,
             border = BorderStroke(1.dp, borderColor),
             modifier = Modifier
-                .size(56.dp)
+                .size(60.dp)
                 .scale(scale)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -495,7 +577,7 @@ private fun CircularTagItem(
                     imageVector = tag.icon,
                     contentDescription = tag.name,
                     tint = iconColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }

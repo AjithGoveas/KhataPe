@@ -505,7 +505,8 @@ private fun FriendDetailContent(
                                 )
                             )
                         }
-                    }
+                    },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -632,7 +633,8 @@ private fun TransactionReceiptItem(
     isSelectionMode: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var tagName = "General"
     var cleanDescription = transaction.description
@@ -669,7 +671,7 @@ private fun TransactionReceiptItem(
 
     Surface(
         color = backgroundColor,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
