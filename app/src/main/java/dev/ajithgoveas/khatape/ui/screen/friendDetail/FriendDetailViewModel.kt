@@ -10,6 +10,7 @@ import dev.ajithgoveas.khatape.domain.mappers.toDomain
 import dev.ajithgoveas.khatape.domain.model.Friend
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.model.Transaction
+import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.domain.usecase.friend.DeleteFriendUseCase
 import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendByIdUseCase
 import dev.ajithgoveas.khatape.domain.usecase.friend.GetFriendSummaryByIdUseCase
@@ -56,7 +57,7 @@ sealed class FriendDetailEvent {
     object ClearSelection : FriendDetailEvent()
     object SettleSelectedClicked : FriendDetailEvent()
     object SettleAllClicked : FriendDetailEvent()
-    data class ScheduleReminder(val delayMillis: Long) : FriendDetailEvent()
+    data class ScheduleReminder(val timestamp: Long, val selectedTransactionIds: List<Long>) : FriendDetailEvent()
 }
 
 // --- MVI: Side Effects ---
@@ -168,19 +169,38 @@ class FriendDetailViewModel(
             FriendDetailEvent.ClearSelection -> handleClearSelection()
             FriendDetailEvent.SettleSelectedClicked -> handleSettleSelected()
             FriendDetailEvent.SettleAllClicked -> handleSettleAll()
-            is FriendDetailEvent.ScheduleReminder -> handleScheduleReminder(event.delayMillis)
+            is FriendDetailEvent.ScheduleReminder -> handleScheduleReminder(event.timestamp, event.selectedTransactionIds)
         }
     }
 
-    private fun handleScheduleReminder(delayMillis: Long) {
+    private fun handleScheduleReminder(timestamp: Long, selectedIds: List<Long>) {
         val summary = uiState.value.summary ?: return
-        val netBalance = summary.totalCredit - summary.totalDebit
-        if (netBalance == 0.0) return
+        val amount = if (selectedIds.isNotEmpty()) {
+            val selectedTx = uiState.value.transactions.filter { it.id in selectedIds }
+            val net = selectedTx.sumOf { tx ->
+                if (tx.direction == TransactionDirection.CREDIT) tx.amount else -tx.amount
+            }
+            abs(net)
+        } else {
+            val netBalance = summary.totalCredit - summary.totalDebit
+            abs(netBalance)
+        }
+        if (amount == 0.0) return
+
+        val delayMillis = timestamp - System.currentTimeMillis()
+        if (delayMillis <= 0) {
+            viewModelScope.launch {
+                _sideEffects.send(FriendDetailSideEffect.ShowToast("Please select a future date and time"))
+            }
+            return
+        }
 
         val inputData = Data.Builder()
             .putLong(ReminderWorker.KEY_FRIEND_ID, summary.friendId)
             .putString(ReminderWorker.KEY_FRIEND_NAME, summary.name)
-            .putDouble(ReminderWorker.KEY_AMOUNT, abs(netBalance))
+            .putDouble(ReminderWorker.KEY_AMOUNT, amount)
+            .putLongArray(ReminderWorker.KEY_TX_IDS, selectedIds.toLongArray())
+            .putInt(ReminderWorker.KEY_SNOOZE_COUNT, 0)
             .build()
 
         val reminderRequest = OneTimeWorkRequestBuilder<ReminderWorker>()
@@ -192,6 +212,7 @@ class FriendDetailViewModel(
 
         viewModelScope.launch {
             _sideEffects.send(FriendDetailSideEffect.ShowToast("Reminder scheduled!"))
+            handleClearSelection()
         }
     }
 

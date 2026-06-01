@@ -26,6 +26,16 @@
                 tools:node="remove" />
         </provider>
 
+        <receiver
+            android:name=".data.notification.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="dev.ajithgoveas.khatape.ACTION_SNOOZE" />
+                <action android:name="dev.ajithgoveas.khatape.ACTION_REMIND_1H" />
+                <action android:name="dev.ajithgoveas.khatape.ACTION_REMIND_TOMORROW" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

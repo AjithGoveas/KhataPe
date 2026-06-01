@@ -89,8 +89,23 @@ import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun FriendDetailScreen(
@@ -212,13 +227,19 @@ fun FriendDetailScreen(
     }
 
     if (showReminderDialog) {
-        ReminderScheduleDialog(
+        TasksReminderBottomSheet(
+            uiState = uiState,
             onDismiss = {
                 showReminderDialog = false
             },
-            onSchedule = { delayMillis ->
+            onSchedule = { timestamp ->
                 showReminderDialog = false
-                viewModel.onEvent(FriendDetailEvent.ScheduleReminder(delayMillis))
+                viewModel.onEvent(
+                    FriendDetailEvent.ScheduleReminder(
+                        timestamp = timestamp,
+                        selectedTransactionIds = uiState.selectedTransactionIds.toList()
+                    )
+                )
             }
         )
     }
@@ -782,86 +803,317 @@ private fun TransactionReceiptItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderScheduleDialog(
+private fun TasksReminderBottomSheet(
+    uiState: FriendDetailUiState,
     onDismiss: () -> Unit,
-    onSchedule: (delayMillis: Long) -> Unit
+    onSchedule: (timestamp: Long) -> Unit
 ) {
-    var selectedOption by remember { mutableStateOf<String?>(null) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedTime by remember { mutableStateOf(LocalTime.now().plusHours(1).withMinute(0)) }
 
-    AlertDialog(
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val summary = uiState.summary
+    val friendName = summary?.name ?: "Friend"
+    
+    // Calculate display amount based on selection or net balance
+    val selectedIds = uiState.selectedTransactionIds
+    val displayAmount = if (selectedIds.isNotEmpty()) {
+        val selectedTx = uiState.transactions.filter { it.id in selectedIds }
+        val net = selectedTx.sumOf { tx ->
+            if (tx.direction == TransactionDirection.CREDIT) tx.amount else -tx.amount
+        }
+        abs(net)
+    } else {
+        val netBalance = (summary?.totalCredit ?: 0.0) - (summary?.totalDebit ?: 0.0)
+        abs(netBalance)
+    }
+
+    val subtitleText = if (selectedIds.isNotEmpty()) {
+        "Reminder for $friendName • ₹${"%,.0f".format(displayAmount)} (${selectedIds.size} selected item${if (selectedIds.size > 1) "s" else ""})"
+    } else {
+        "Reminder for $friendName • ₹${"%,.0f".format(displayAmount)} (total balance)"
+    }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Set Reminder") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // In 1 minute
-                ReminderOptionButton(
-                    label = "In 1 minute",
-                    isSelected = selectedOption == "1min",
-                    onClick = { selectedOption = "1min" }
-                )
-                // In 1 hour
-                ReminderOptionButton(
-                    label = "In 1 hour",
-                    isSelected = selectedOption == "1h",
-                    onClick = { selectedOption = "1h" }
-                )
-                // Tomorrow
-                ReminderOptionButton(
-                    label = "Tomorrow",
-                    isSelected = selectedOption == "tomorrow",
-                    onClick = { selectedOption = "tomorrow" }
-                )
-                // In 3 days
-                ReminderOptionButton(
-                    label = "In 3 days",
-                    isSelected = selectedOption == "3days",
-                    onClick = { selectedOption = "3days" }
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val delayMillis = when (selectedOption) {
-                        "1min" -> TimeUnit.MINUTES.toMillis(1)
-                        "1h" -> TimeUnit.HOURS.toMillis(1)
-                        "tomorrow" -> TimeUnit.DAYS.toMillis(1)
-                        "3days" -> TimeUnit.DAYS.toMillis(3)
-                        else -> TimeUnit.HOURS.toMillis(1) // default
-                    }
-                    onSchedule(delayMillis)
-                },
-                enabled = selectedOption != null
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 48.dp, start = 24.dp, end = 24.dp, top = 8.dp)
+        ) {
+            // Header Info
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Schedule")
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = "Schedule Reminder",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
-        },
-        dismissButton = {
-            Button(onClick = onDismiss) {
-                Text("Cancel")
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // Date & Time pickers
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Date Chip
+                val dateStr = if (selectedDate == LocalDate.now()) {
+                    "Today"
+                } else if (selectedDate == LocalDate.now().plusDays(1)) {
+                    "Tomorrow"
+                } else {
+                    selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                }
+
+                Surface(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarToday,
+                            contentDescription = "Date Picker",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = dateStr,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                // Time Chip
+                val timeStr = selectedTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
+                Surface(
+                    onClick = { showTimePicker = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Alarm,
+                            contentDescription = "Time Picker",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = timeStr,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(40.dp))
+
+            // Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val scheduledDateTime = LocalDateTime.of(selectedDate, selectedTime)
+                        val timestamp = scheduledDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        onSchedule(timestamp)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(
+                        text = "Schedule",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
             }
         }
-    )
+    }
+
+    // Date Picker Dialog
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli(),
+            selectableDates = remember {
+                object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                        val date = Instant.ofEpochMilli(utcTimeMillis)
+                            .atZone(ZoneId.of("UTC"))
+                            .toLocalDate()
+                        val today = LocalDate.now()
+                        val maxDate = today.plusMonths(3)
+                        return !date.isBefore(today) && !date.isAfter(maxDate)
+                    }
+
+                    override fun isSelectableYear(year: Int): Boolean {
+                        val currentYear = LocalDate.now().year
+                        return year >= currentYear && year <= currentYear + 1
+                    }
+                }
+            }
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        selectedDate = Instant.ofEpochMilli(it)
+                            .atZone(ZoneId.of("UTC"))
+                            .toLocalDate()
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // Time Picker Dialog
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = selectedTime.hour,
+            initialMinute = selectedTime.minute,
+            is24Hour = false
+        )
+
+        TimePickerDialog(
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                    showTimePicker = false
+                }) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            TimePicker(state = timePickerState)
+        }
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderOptionButton(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
+private fun TimePickerDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit = {},
+    content: @Composable () -> Unit
 ) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-        ),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Text(label, fontWeight = FontWeight.SemiBold)
-    }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        text = {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                content()
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    )
 }
