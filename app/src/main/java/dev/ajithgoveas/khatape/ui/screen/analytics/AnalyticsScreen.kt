@@ -1,11 +1,18 @@
 package dev.ajithgoveas.khatape.ui.screen.analytics
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,16 +21,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Fastfood
@@ -57,7 +70,7 @@ import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.BarChart
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
-import dev.ajithgoveas.khatape.ui.components.charts.donutChart.PieChart
+import dev.ajithgoveas.khatape.ui.components.charts.donutChart.DonutChart
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
@@ -75,31 +88,26 @@ fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val visibleState = remember {
+        MutableTransitionState(initialState = false).apply { targetState = true }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { BottomNavigationBar(navController) }
     ) { innerPadding ->
         Crossfade(targetState = uiState.isLoading, label = "LoadingFade") { isLoading ->
             if (isLoading) {
                 LoadingState(modifier = Modifier.fillMaxSize())
             } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.35f)
-                            .background(MaterialTheme.colorScheme.background)
-                    )
-
-                    AnalyticsContent(
-                        uiState = uiState,
-                        navController = navController,
-                        onTimeframeChange = { viewModel.setTimeframe(it) },
-                        innerPadding = innerPadding
-                    )
-                }
+                AnalyticsContent(
+                    uiState = uiState,
+                    visibleState = visibleState,
+                    navController = navController,
+                    onTimeframeChange = { viewModel.setTimeframe(it) },
+                    innerPadding = innerPadding
+                )
             }
         }
     }
@@ -108,33 +116,35 @@ fun AnalyticsScreen(
 @Composable
 private fun AnalyticsContent(
     uiState: AnalyticsUiState,
+    visibleState: MutableTransitionState<Boolean>,
     navController: NavController,
     onTimeframeChange: (Int) -> Unit,
     innerPadding: PaddingValues
 ) {
     val timeframeLabels = listOf("Week", "Month", "6 Months", "Year")
     val selectedLabel = timeframeLabels[uiState.selectedTimeframe]
+    val globalScrollState = rememberScrollState()
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            bottom = innerPadding.calculateBottomPadding() + 40.dp
-        )
-    ) {
-        // --- 1. DARK HEADER ---
-        item {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val minSurfaceHeight = maxHeight
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(globalScrollState)
+        ) {
+            // --- 1. IMMERSIVE TOP HERO BLOCK HEADER ---
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        top = innerPadding.calculateTopPadding() + 24.dp,
-                        start = 24.dp,
-                        end = 24.dp,
-                        bottom = 16.dp
-                    )
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(top = 16.dp, bottom = 32.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -142,12 +152,12 @@ private fun AnalyticsContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { navController.popBackStack() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.ChevronLeft,
+                            imageVector = Icons.Rounded.ChevronLeft,
                             contentDescription = "Back",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -157,70 +167,78 @@ private fun AnalyticsContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { /* Search Action */ },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.Search,
+                            imageVector = Icons.Rounded.Search,
                             contentDescription = "Search",
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(28.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                AnimatedVisibility(
+                    visibleState = visibleState,
+                    enter = fadeIn(tween(800)) + slideInVertically { -20 }
                 ) {
-                    Text(
-                        text = "Analytics",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Share",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        fontWeight = FontWeight.Bold,
+                    Column(
                         modifier = Modifier
-                            .padding(bottom = 6.dp)
-                            .clickable { /* Share Action */ }
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                    ) {
+                        Text(
+                            text = "Analytics",
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            letterSpacing = (-1.5).sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Smart financial tracking & distribution insight statements",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
-        }
 
-        // --- 2. THE BRIDGE OVERLAP ---
-        item {
-            Box(
+            // --- 2. INFINITE OVERLAPPING BRIDGE SURFACE ---
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .heightIn(min = minSurfaceHeight),
+                shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 0.dp
             ) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(130.dp)
-                        .background(MaterialTheme.colorScheme.background)
-                )
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 80.dp),
-                    shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-                    color = MaterialTheme.colorScheme.surface
+                        .padding(
+                            top = 32.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 40.dp
+                        )
                 ) {
-                    Spacer(modifier = Modifier.height(50.dp))
-                }
+                    if (uiState.insights.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(uiState.insights) { insight ->
+                                InsightCard(text = insight)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(28.dp))
+                    }
 
-                Column(modifier = Modifier.padding(top = 100.dp)) {
                     Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                         TimeframeSegmentedControl(
                             selectedIndex = uiState.selectedTimeframe,
@@ -233,95 +251,158 @@ private fun AnalyticsContent(
 
                     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                         Text(
-                            text = "Total amount - Past $selectedLabel",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "NET POSITION • PAST $selectedLabel".uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.5.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "₹${"%,.0f".format(abs(uiState.overview.netBalance))}",
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 48.sp,
+                                fontSize = 52.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-2).sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                    }
 
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // --- BAR CHART WITH CONTEXTUAL X-AXIS LABELS ---
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(240.dp)
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        val realData = uiState.cashFlowData
-
-                        // FIX: Contextual baseline fallback parameters if DB state returns empty array configurations
-                        val dynamicLabels =
-                            remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
-                                uiState.cashFlowLabels.ifEmpty {
-                                    when (uiState.selectedTimeframe) {
-                                        0 -> listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-                                        1 -> listOf("W1", "W2", "W3", "W4")
-                                        2 -> {
-                                            val currentMonth = LocalDate.now()
-                                            (5 downTo 0).map {
-                                                currentMonth.minusMonths(it.toLong()).month.getDisplayName(
-                                                    TextStyle.SHORT,
-                                                    Locale.getDefault()
-                                                )
-                                            }
-                                        }
-
-                                        else -> listOf("Jan", "Mar", "May", "Jul", "Sep", "Nov")
-                                    }
-                                }
-                            }
-
-                        val chartData =
-                            if (realData.isNotEmpty() && realData.first().data.isNotEmpty()) {
-                                realData
-                            } else {
-                                // Dummy visual mock sizes matching the timeframe size count metrics explicitly
-                                val listSize = dynamicLabels.size
-                                listOf(
-                                    BarParameters(
-                                        dataName = "Inbound",
-                                        data = List(listSize) { (40..90).random().toDouble() },
-                                        barColor = IncomeGreen
-                                    ),
-                                    BarParameters(
-                                        dataName = "Outbound",
-                                        data = List(listSize) { (20..80).random().toDouble() },
-                                        barColor = ExpenseRed
-                                    )
+                        if (uiState.overview.totalReceivable > 0) {
+                            val savingsRate =
+                                ((uiState.overview.totalReceivable - uiState.overview.totalPayable) / uiState.overview.totalReceivable * 100).coerceIn(
+                                    0.0,
+                                    100.0
+                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                    contentDescription = null,
+                                    tint = IncomeGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${savingsRate.toInt()}% incoming ledger retention rate",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = IncomeGreen,
+                                    fontWeight = FontWeight.Black
                                 )
                             }
-
-                        BarChart(
-                            chartParameters = chartData,
-                            xAxisData = dynamicLabels,
-                            isShowGrid = true,
-                            gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                            showYAxis = false,
-                            barWidth = if (uiState.selectedTimeframe > 1) 12.dp else 24.dp,
-                            spaceBetweenBars = 6.dp, // Inner padding between paired bars
-                            spaceBetweenGroups = if (uiState.selectedTimeframe > 1) 24.dp else 40.dp, // Spacious padding between intervals
-                            barCornerRadius = 2.dp,
-                            legendPosition = LegendPosition.BOTTOM,
-                            xAxisStyle = MaterialTheme.typography.labelSmall.copy(
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                fontWeight = FontWeight.Black
-                            )
-                        )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(40.dp))
+                    Spacer(modifier = Modifier.height(36.dp))
+
+                    // --- SHADCN MINIMAL COMPONENT BAR CHART CANVAS ---
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(260.dp)
+                                .padding(vertical = 20.dp, horizontal = 12.dp)
+                        ) {
+                            val realData = uiState.cashFlowData
+                            val dynamicLabels =
+                                remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
+                                    uiState.cashFlowLabels.ifEmpty {
+                                        when (uiState.selectedTimeframe) {
+                                            0 -> listOf(
+                                                "Sun",
+                                                "Mon",
+                                                "Tue",
+                                                "Wed",
+                                                "Thu",
+                                                "Fri",
+                                                "Sat"
+                                            )
+
+                                            1 -> listOf("W1", "W2", "W3", "W4")
+                                            2 -> {
+                                                val currentMonth = LocalDate.now()
+                                                (5 downTo 0).map {
+                                                    currentMonth.minusMonths(it.toLong()).month.getDisplayName(
+                                                        TextStyle.SHORT,
+                                                        Locale.getDefault()
+                                                    )
+                                                }
+                                            }
+
+                                            else -> listOf("Jan", "Mar", "May", "Jul", "Sep", "Nov")
+                                        }
+                                    }
+                                }
+
+                            val chartData =
+                                if (realData.isNotEmpty() && realData.first().data.isNotEmpty()) {
+                                    realData
+                                } else {
+                                    val listSize = dynamicLabels.size
+                                    listOf(
+                                        BarParameters(
+                                            dataName = "Inbound",
+                                            data = List(listSize) { (40..90).random().toDouble() },
+                                            barColor = IncomeGreen
+                                        ),
+                                        BarParameters(
+                                            dataName = "Outbound",
+                                            data = List(listSize) { (20..80).random().toDouble() },
+                                            barColor = ExpenseRed
+                                        )
+                                    )
+                                }
+
+                            // 🚨 THE FIX: Dynamic Scaling based on timeframe
+                            val isMonthTimeframe = uiState.selectedTimeframe == 1
+
+                            // Calculate total available width from BoxWithConstraints
+                            val availableWidth = maxWidth
+
+                            val calculatedGroupWidth =
+                                if (isMonthTimeframe && dynamicLabels.isNotEmpty()) {
+                                    // Scale perfectly to fit the container for Month (4 items)
+                                    availableWidth / dynamicLabels.size
+                                } else {
+                                    // Breathe free and scroll horizontally for Week, 6 Months, Year
+                                    84.dp
+                                }
+
+                            val spaceBetweenBarsDp = 4.dp
+                            // Allocate 35% of group width to spacing between groups, 65% to the bars
+                            val spaceBetweenGroupsDp = calculatedGroupWidth * 0.35f
+                            val barsSpace = calculatedGroupWidth * 0.65f
+                            val barWidthDp = (barsSpace - spaceBetweenBarsDp) / 2
+
+                            BarChart(
+                                chartParameters = chartData,
+                                xAxisData = dynamicLabels,
+                                isShowGrid = true,
+                                gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                                showYAxis = false,
+                                barWidth = barWidthDp,
+                                spaceBetweenBars = spaceBetweenBarsDp,
+                                spaceBetweenGroups = spaceBetweenGroupsDp,
+                                barCornerRadius = 99.dp, // True premium pill-shaped geometries
+                                legendPosition = LegendPosition.BOTTOM,
+                                xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Black
+                                )
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(28.dp))
 
                     Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                         AnalyticsCard(
@@ -331,29 +412,30 @@ private fun AnalyticsContent(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(40.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
                     BudgetProgressCard(
                         totalExpense = uiState.overview.totalPayable,
                         budgetLimit = uiState.budgetLimit
                     )
 
-                    Spacer(modifier = Modifier.height(48.dp))
+                    Spacer(modifier = Modifier.height(44.dp))
 
                     Text(
-                        text = "Category Breakdown",
+                        text = "Category Distribution",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        letterSpacing = (-0.5).sp
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
                     Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                         DistributionDonutCard(uiState)
                     }
 
-                    Spacer(modifier = Modifier.height(48.dp))
+                    Spacer(modifier = Modifier.height(44.dp))
 
                     Row(
                         modifier = Modifier
@@ -363,38 +445,79 @@ private fun AnalyticsContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Recent expenses",
+                            text = "Recent Ledger Activity",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            letterSpacing = (-0.5).sp
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "See All",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.clickable { /* See All */ }
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { /* Navigation */ }
+                                .padding(8.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
+
+                    // --- 3. DYNAMIC TRANSACTIONS RUNTIME LOOP ---
+                    val distributionData = uiState.payableDistribution
+                    if (distributionData.isEmpty()) {
+                        Text(
+                            text = "No metrics logged matching current criteria parameters.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                        )
+                    } else {
+                        distributionData.sortedByDescending { it.data }.forEach { data ->
+                            SpentOnItem(name = data.partName, amount = data.data)
+                        }
+                    }
                 }
             }
         }
+    }
+}
 
-        val distributionData = uiState.payableDistribution
-
-        if (distributionData.isEmpty()) {
-            item {
-                Text(
-                    text = "No expenses recorded yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+@Composable
+private fun InsightCard(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.width(280.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-        } else {
-            items(distributionData.sortedByDescending { it.data }) { data ->
-                SpentOnItem(name = data.partName, amount = data.data)
-            }
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -402,26 +525,27 @@ private fun AnalyticsContent(
 @Composable
 fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdate: (Int) -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(50.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(6.dp),
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             options.forEachIndexed { index, title ->
                 val isSelected = selectedIndex == index
                 val bgColor by animateColorAsState(
-                    if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     label = "bg"
                 )
                 val textColor by animateColorAsState(
-                    if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     label = "text"
                 )
 
@@ -429,7 +553,7 @@ fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdat
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(bgColor)
                         .clickable { onUpdate(index) },
                     contentAlignment = Alignment.Center
@@ -457,9 +581,10 @@ private fun BudgetProgressCard(totalExpense: Double, budgetLimit: Double) {
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
@@ -487,9 +612,9 @@ private fun BudgetProgressCard(totalExpense: Double, budgetLimit: Double) {
                 color = progressColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = "₹${"%,.0f".format(totalExpense)} of ₹${"%,.0f".format(budgetLimit)} used",
+                text = "₹${"%,.0f".format(totalExpense)} of ₹${"%,.0f".format(budgetLimit)} utilized",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
@@ -510,64 +635,103 @@ private fun DistributionDonutCard(uiState: AnalyticsUiState) {
             PieChartData(
                 partName = "No Data",
                 data = 1.0,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
             )
         )
     }
 
+    // Calculate the total of the visible data set intelligently
+    val totalAmount = chartData.sumOf { if (it.partName == "No Data") 0.0 else it.data }
+
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
+            // Header Row: Dynamic Title + Toggles
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = if (isShowingDebts) "Top Expenses" else "Top Incomes",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.height(36.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.height(36.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.padding(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SegmentPill(
-                            text = "EXPENSES",
-                            isSelected = isShowingDebts
-                        ) { isShowingDebts = true }
-                        SegmentPill(
-                            text = "INCOME",
-                            isSelected = !isShowingDebts
-                        ) { isShowingDebts = false }
+                        SegmentPill(text = "OUT", isSelected = isShowingDebts) {
+                            isShowingDebts = true
+                        }
+                        SegmentPill(text = "IN", isSelected = !isShowingDebts) {
+                            isShowingDebts = false
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
+            // The Intelligent Donut Chart Canvas
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp),
+                    .height(280.dp), // Slightly taller to allow callout lines to breathe
                 contentAlignment = Alignment.Center
             ) {
-                if (chartData.sumOf { it.data } > 0.0) {
-                    // The actual chart
-                    PieChart(
+                if (totalAmount > 0.0 || rawData.isNotEmpty()) {
+                    DonutChart(
                         modifier = Modifier.fillMaxSize(),
                         pieChartData = chartData,
                         legendPosition = LegendPosition.BOTTOM,
+                        // Theme integration for percentages and callout lines
+                        textRatioStyle = MaterialTheme.typography.labelSmall.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Black
+                        ),
+                        ratioLineColor = MaterialTheme.colorScheme.outline,
                         descriptionStyle = MaterialTheme.typography.labelSmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold
-                        )
+                        ),
+                        // Intelligent Center Content
+                        centerContent = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = "Total",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "₹${"%,.0f".format(totalAmount)}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     )
                 } else {
                     Text(
-                        text = "No amounts recorded",
+                        text = "No records captured matching parameter contexts.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -580,26 +744,26 @@ private fun DistributionDonutCard(uiState: AnalyticsUiState) {
 @Composable
 private fun SegmentPill(text: String, isSelected: Boolean, onClick: () -> Unit) {
     val bgColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
         label = "bg"
     )
     val textColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "text"
     )
 
     Box(
         modifier = Modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .clickable { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
             fontWeight = FontWeight.Black,
             color = textColor,
             letterSpacing = 0.5.sp
@@ -609,7 +773,6 @@ private fun SegmentPill(text: String, isSelected: Boolean, onClick: () -> Unit) 
 
 @Composable
 private fun SpentOnItem(name: String, amount: Double) {
-    // Dynamic icon based on name parsing (mocked logic for UI presentation)
     val icon: ImageVector = when {
         name.contains("food", ignoreCase = true) || name.contains(
             "restaurant",
@@ -649,14 +812,13 @@ private fun SpentOnItem(name: String, amount: Double) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -664,13 +826,12 @@ private fun SpentOnItem(name: String, amount: Double) {
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
 
-            // Center Column: Name and Tag
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -681,25 +842,24 @@ private fun SpentOnItem(name: String, amount: Double) {
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = tagText,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
 
             Spacer(Modifier.width(12.dp))
 
-            // Right Column: Amount and Mock Date
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "-₹${"%,.0f".format(amount)}",
@@ -707,14 +867,12 @@ private fun SpentOnItem(name: String, amount: Double) {
                     fontWeight = FontWeight.Black,
                     color = ExpenseRed
                 )
-
-                Spacer(Modifier.height(6.dp))
-
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Today", // Mock date for presentation
+                    text = "Today",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.outline,
-                    fontWeight = FontWeight.Bold
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }

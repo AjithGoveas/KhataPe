@@ -2,33 +2,32 @@ package dev.ajithgoveas.khatape.ui.components.charts.donutChart
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.PieChartDescriptionComposable
-import dev.ajithgoveas.khatape.ui.components.charts.donutChart.component.drawPedigreeChart
-import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.ChartTypes
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import dev.ajithgoveas.khatape.ui.components.charts.utils.ChartDefaultValues
 import dev.ajithgoveas.khatape.ui.components.charts.utils.checkIfDataIsNegative
-import kotlin.math.min
 
 @Composable
 fun DonutChart(
@@ -37,22 +36,14 @@ fun DonutChart(
     animation: AnimationSpec<Float> = TweenSpec(durationMillis = 1500),
     descriptionStyle: TextStyle = TextStyle.Default,
     textRatioStyle: TextStyle = TextStyle.Default.copy(fontSize = 12.sp),
-    ratioLineColor: Color = Color.Gray,
+    ratioLineColor: Color = Color.Gray, // We will use this for the background track color
     legendPosition: LegendPosition = ChartDefaultValues.legendPosition,
     centerContent: @Composable () -> Unit = {}
 ) {
-    var totalSum = 0.0f
-    val pieValueWithRatio = mutableListOf<Float>()
-    pieChartData.forEach {
-        totalSum += it.data.toFloat()
-    }
-    pieChartData.forEachIndexed { index, part ->
-        pieValueWithRatio.add(index, 360 * part.data.toFloat() / totalSum)
-    }
-
-    val textMeasure = rememberTextMeasurer()
+    val totalSum = remember(pieChartData) { pieChartData.sumOf { it.data }.toFloat() }
     checkIfDataIsNegative(data = pieChartData.map { it.data })
-    val transitionProgress = remember(pieValueWithRatio) { Animatable(initialValue = 0F) }
+
+    val transitionProgress = remember(pieChartData) { Animatable(initialValue = 0F) }
 
     LaunchedEffect(pieChartData) {
         transitionProgress.animateTo(1F, animationSpec = animation)
@@ -61,61 +52,54 @@ fun DonutChart(
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Top,
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         when (legendPosition) {
             LegendPosition.TOP -> {
                 PieChartDescriptionComposable(
                     pieChartData = pieChartData,
                     descriptionStyle = descriptionStyle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.5f)
+                    modifier = Modifier.fillMaxWidth()
                 )
-                DrawDonutChart(
-                    modifier = Modifier.weight(1.5f),
-                    textMeasure = textMeasure,
+                DrawPremiumDonutChart(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(16.dp),
                     pieChartData = pieChartData,
-                    textRatioStyle = textRatioStyle,
-                    ratioLineColor = ratioLineColor,
-                    pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress,
+                    transitionProgress = transitionProgress.value,
+                    trackColor = ratioLineColor,
                     centerContent = centerContent
                 )
             }
 
             LegendPosition.BOTTOM -> {
-                DrawDonutChart(
-                    modifier = Modifier.weight(1.5f),
-                    textMeasure = textMeasure,
+                DrawPremiumDonutChart(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(16.dp),
                     pieChartData = pieChartData,
-                    textRatioStyle = textRatioStyle,
-                    ratioLineColor = ratioLineColor,
-                    pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress,
+                    transitionProgress = transitionProgress.value,
+                    trackColor = ratioLineColor,
                     centerContent = centerContent
                 )
                 PieChartDescriptionComposable(
                     pieChartData = pieChartData,
                     descriptionStyle = descriptionStyle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.5f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
             LegendPosition.DISAPPEAR -> {
-                DrawDonutChart(
-                    modifier = Modifier.weight(1.5f),
-                    textMeasure = textMeasure,
+                DrawPremiumDonutChart(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(16.dp),
                     pieChartData = pieChartData,
-                    textRatioStyle = textRatioStyle,
-                    ratioLineColor = ratioLineColor,
-                    pieValueWithRatio = pieValueWithRatio,
                     totalSum = totalSum,
-                    transitionProgress = transitionProgress,
+                    transitionProgress = transitionProgress.value,
+                    trackColor = ratioLineColor,
                     centerContent = centerContent
                 )
             }
@@ -124,49 +108,72 @@ fun DonutChart(
 }
 
 @Composable
-private fun DrawDonutChart(
+private fun DrawPremiumDonutChart(
     modifier: Modifier = Modifier,
-    textMeasure: TextMeasurer,
     pieChartData: List<PieChartData>,
-    textRatioStyle: TextStyle = TextStyle.Default.copy(fontSize = 12.sp),
-    ratioLineColor: Color = Color.Gray,
-    pieValueWithRatio: MutableList<Float>,
     totalSum: Float,
-    transitionProgress: Animatable<Float, AnimationVector1D>,
+    transitionProgress: Float,
+    trackColor: Color,
     centerContent: @Composable () -> Unit
 ) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        // Overlay the Canvas in the background
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val canvasWidth = size.width
-                    val canvasHeight = size.height
-                    val minValue = min(canvasWidth, canvasHeight).coerceAtMost(canvasHeight / 2)
-                        .coerceAtMost(canvasWidth / 2)
-                    
-                    // Arc thickness adjusted for Shadcn aesthetic
-                    val arcWidth = (size.minDimension.dp.toPx() * 0.15f).coerceAtMost(minValue / 3.5f)
+        // Overlay the Canvas to draw the minimalist ring
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val canvasWidth = size.width
+            val canvasHeight = size.height
+            // Give the chart a slight inset so thick strokes don't clip the canvas bounds
+            val diameter = minOf(canvasWidth, canvasHeight) * 0.85f
+            val radius = diameter / 2f
 
-                    drawPedigreeChart(
-                        pieValueWithRatio = pieValueWithRatio,
-                        pieChartData = pieChartData,
-                        totalSum = totalSum,
-                        transitionProgress = transitionProgress,
-                        textMeasure = textMeasure,
-                        textRatioStyle = textRatioStyle,
-                        ratioLineColor = ratioLineColor,
-                        arcWidth = arcWidth,
-                        minValue = minValue,
-                        pieChart = ChartTypes.DONUT_CHART
+            // Thick, premium arc width (14% of the diameter looks fantastic)
+            val arcWidth = diameter * 0.14f
+
+            // 1. Draw Subtle Background Track (Anchors the UI)
+            drawCircle(
+                color = trackColor.copy(alpha = 0.15f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = arcWidth)
+            )
+
+            // 2. Draw Foreground Data Arcs
+            var startAngle = -90f // Start precisely at 12 o'clock
+            val gapAngle =
+                if (pieChartData.size > 1) 5f else 0f // Create a breathing gap between slices
+
+            pieChartData.forEach { slice ->
+                // Calculate raw sweep based on data
+                val sweepAngle = if (totalSum > 0) (slice.data.toFloat() / totalSum) * 360f else 0f
+                val animatedSweep = sweepAngle * transitionProgress
+
+                if (animatedSweep > 0) {
+                    // Reduce the effective sweep to create the gap, but don't let it invert
+                    val effectiveSweep =
+                        if (animatedSweep > gapAngle) animatedSweep - gapAngle else animatedSweep
+
+                    drawArc(
+                        color = slice.color,
+                        // Offset the start angle by half the gap to perfectly center the spacing
+                        startAngle = startAngle + (gapAngle / 2f),
+                        sweepAngle = effectiveSweep,
+                        useCenter = false,
+                        style = Stroke(
+                            width = arcWidth,
+                            cap = StrokeCap.Round
+                        ), // Pillow-rounded caps
+                        size = Size(diameter, diameter),
+                        topLeft = Offset(center.x - radius, center.y - radius)
                     )
                 }
-        )
-        // Stack the center content exactly in the middle slot
+                // Advance the angle marker by the FULL mathematical sweep (including gap territory)
+                startAngle += sweepAngle
+            }
+        }
+
+        // Stack the center content exactly in the middle negative space
         centerContent()
     }
 }

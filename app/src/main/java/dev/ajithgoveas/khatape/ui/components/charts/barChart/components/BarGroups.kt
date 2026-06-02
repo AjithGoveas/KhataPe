@@ -6,7 +6,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.unit.Dp
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
 
 internal fun DrawScope.drawBarGroups(
@@ -22,30 +22,37 @@ internal fun DrawScope.drawBarGroups(
 ) {
     val dataSize = barsParameters.firstOrNull()?.data?.size ?: 0
 
-    // Draw background tracks and bars per X-axis interval
+    // Convert everything to Pixels strictly to avoid Density ratio corruption bugs
+    val heightPx = height.toPx()
+    val barWidthPx = barWidth.toPx()
+    val spaceBetweenBarsPx = spaceBetweenBars.toPx()
+    val maxWidthPx = maxWidth.toPx()
+    val xRegionWidthPx = xRegionWidth.toPx()
+    val cornerRadiusPx = barCornerRadius.toPx()
+
     for (index in 0 until dataSize) {
-        val groupStart = index * xRegionWidth
+        val groupStart = index * xRegionWidthPx
 
         barsParameters.forEachIndexed { barIndex, bar ->
             val data = bar.data.getOrNull(index) ?: 0.0
-            val ratio = (data.toFloat()) / (upperValue.toFloat())
-            val barLength = ((height / 1.02.toFloat().dp).toDp() * animatedProgress.value) * ratio
+            val ratio = if (upperValue > 0) (data.toFloat() / upperValue.toFloat()) else 0f
 
-            val left = (groupStart + (barIndex * (barWidth + spaceBetweenBars))).coerceAtMost(maxWidth).toPx()
-            val top = height.value - barLength.toPx()
-            val right = left + barWidth.toPx()
-            val bottom = height.value
-            val cornerRadiusPx = barCornerRadius.toPx()
+            // 2% top padding to ensure bars never crash into the absolute ceiling
+            val maxBarHeightPx = heightPx * 0.98f
+            val barLengthPx = maxBarHeightPx * animatedProgress.value * ratio
 
-            // 1. Optional Subtle Background Track (Hover State style)
-            // Using a very faint gray matching Material M3 surface variants.
+            val left = (groupStart + (barIndex * (barWidthPx + spaceBetweenBarsPx))).coerceAtMost(maxWidthPx)
+            val right = left + barWidthPx
+            val top = heightPx - barLengthPx
+
+            // 1. Subtle Background Full-Height Track (Shadcn aesthetic)
             val trackPath = Path().apply {
                 addRoundRect(
                     RoundRect(
                         left = left,
                         top = 0f,
                         right = right,
-                        bottom = bottom,
+                        bottom = heightPx,
                         topLeftCornerRadius = CornerRadius(cornerRadiusPx),
                         topRightCornerRadius = CornerRadius(cornerRadiusPx),
                         bottomRightCornerRadius = CornerRadius.Zero,
@@ -55,29 +62,30 @@ internal fun DrawScope.drawBarGroups(
             }
             drawPath(
                 path = trackPath,
-                color = Color.Gray.copy(alpha = 0.05f) // Subtle background track
+                color = Color.Gray.copy(alpha = 0.06f)
             )
 
-            // 2. The actual Pill Bar
-            val barPath = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = left,
-                        top = top,
-                        right = right,
-                        bottom = bottom,
-                        topLeftCornerRadius = CornerRadius(cornerRadiusPx),
-                        topRightCornerRadius = CornerRadius(cornerRadiusPx),
-                        bottomRightCornerRadius = CornerRadius.Zero,
-                        bottomLeftCornerRadius = CornerRadius.Zero
+            // 2. The Data Pill Bar (Top Rounded, Bottom Anchored)
+            if (barLengthPx > 0f) {
+                val barPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = left,
+                            top = top,
+                            right = right,
+                            bottom = heightPx,
+                            topLeftCornerRadius = CornerRadius(cornerRadiusPx),
+                            topRightCornerRadius = CornerRadius(cornerRadiusPx),
+                            bottomRightCornerRadius = CornerRadius.Zero,
+                            bottomLeftCornerRadius = CornerRadius.Zero
+                        )
                     )
+                }
+                drawPath(
+                    path = barPath,
+                    color = bar.barColor
                 )
             }
-
-            drawPath(
-                path = barPath,
-                color = bar.barColor
-            )
         }
     }
 }

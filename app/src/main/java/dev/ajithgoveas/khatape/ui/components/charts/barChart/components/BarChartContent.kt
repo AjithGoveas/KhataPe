@@ -1,8 +1,7 @@
 package dev.ajithgoveas.khatape.ui.components.charts.barChart.components
 
-
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,54 +61,39 @@ internal fun BarChartContent(
     modifier: Modifier = Modifier,
     barCornerRadius: Dp
 ) {
-
     val textMeasure = rememberTextMeasurer()
+    val density = LocalDensity.current
 
     val animatedProgress = remember(barsParameters) {
         if (animateChart) Animatable(0f) else Animatable(1f)
     }
-    var upperValue by rememberSaveable {
-        mutableStateOf(barsParameters.getUpperValue())
-    }
-    var lowerValue by rememberSaveable {
-        mutableStateOf(barsParameters.getLowerValue())
-    }
-    var maxWidth by remember { mutableStateOf(0.dp) }
-    var yTextLayoutResult by remember { mutableStateOf(0.dp) }
-    var maxHeight by remember { mutableStateOf(0f) }
-    var xRegionWidthWithoutSpacing by remember { mutableStateOf(0.dp) }
-    var xRegionWidth by remember { mutableStateOf(0.dp) }
 
-    //initial height set at 0.dp
+    var upperValue by rememberSaveable { mutableDoubleStateOf(barsParameters.getUpperValue()) }
+    var lowerValue by rememberSaveable { mutableDoubleStateOf(barsParameters.getLowerValue()) }
+
     var boxWidth by remember { mutableStateOf(0.dp) }
     var boxHeight by remember { mutableStateOf(0.dp) }
-
-    // get local density from composable
-    val density = LocalDensity.current
+    var yTextWidth by remember { mutableStateOf(0.dp) }
 
     checkIfDataValid(xAxisData = xAxisData, barParameters = barsParameters)
-    Box(modifier = modifier
-        .fillMaxSize()
-        .onGloballyPositioned {
-            boxWidth = with(density) {
-                it.size.width.toDp()
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                boxWidth = with(density) { it.size.width.toDp() }
+                boxHeight = with(density) { it.size.height.toDp() }
             }
-            boxHeight = with(density) {
-                it.size.height.toDp()
-            }
-        }
     ) {
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
+        // Core Dimensional State Definitions
+        val spacingY = boxHeight / 10
+        val groupWidth = (barWidth * barsParameters.size) + (spaceBetweenBars * (barsParameters.size - 1).coerceAtLeast(0))
+        val xRegionWidth = groupWidth + spaceBetweenGroups
+        val maxWidth = (xRegionWidth * xAxisData.size) - spaceBetweenGroups
+        val chartDrawingHeight = boxHeight - spacingY + 10.dp
 
-            val spacingY = (boxHeight / 10)
-            val groupWidth = (barWidth * barsParameters.size) + (spaceBetweenBars * (barsParameters.size - 1).coerceAtLeast(0))
-            xRegionWidth = groupWidth + spaceBetweenGroups
-            xRegionWidthWithoutSpacing = groupWidth
-            maxWidth = (xRegionWidth * xAxisData.size) - spaceBetweenGroups
-            maxHeight = boxHeight.toPx() - spacingY.toPx() + 10.dp.toPx()
-
+        // Bottom Layer: Fixed Container (Y-Axis & Grid Background)
+        Canvas(modifier = Modifier.fillMaxSize()) {
             baseChartContainer(
                 xAxisData = xAxisData,
                 textMeasure = textMeasure,
@@ -129,24 +114,24 @@ internal fun BarChartContent(
             )
         }
 
+        // Top Layer: Scrollable Dynamic Content (Bars & X-Axis)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = yTextLayoutResult + (yTextLayoutResult / 2))
+                .padding(start = yTextWidth + (yTextWidth / 2))
                 .horizontalScroll(rememberScrollState())
         ) {
-
             Canvas(
                 Modifier
                     .width(maxWidth)
                     .fillMaxHeight()
-
             ) {
-                yTextLayoutResult = textMeasure.measure(
-                    text = AnnotatedString(
-                        upperValue.toFloat().formatToThousandsMillionsBillions()
-                    ),
-                ).size.width.toDp()
+                // Dynamically offset padding required by the Y-Axis Labels
+                yTextWidth = with(density) {
+                    textMeasure.measure(
+                        text = AnnotatedString(upperValue.toFloat().formatToThousandsMillionsBillions())
+                    ).size.width.toDp()
+                }
 
                 drawBarGroups(
                     barsParameters = barsParameters,
@@ -155,7 +140,7 @@ internal fun BarChartContent(
                     xRegionWidth = xRegionWidth,
                     spaceBetweenBars = spaceBetweenBars,
                     maxWidth = maxWidth,
-                    height = maxHeight.dp,
+                    height = chartDrawingHeight,
                     animatedProgress = animatedProgress,
                     barCornerRadius = barCornerRadius
                 )
@@ -166,26 +151,23 @@ internal fun BarChartContent(
                     xAxisStyle = xAxisStyle,
                     specialChart = SPECIAL_CHART,
                     xRegionWidth = xRegionWidth,
-                    xRegionWidthWithoutSpacing = xRegionWidthWithoutSpacing,
-                    height = maxHeight.dp,
+                    xRegionWidthWithoutSpacing = groupWidth,
+                    height = chartDrawingHeight,
                 )
             }
         }
     }
 
-
     LaunchedEffect(barsParameters, animateChart) {
         if (animateChart) {
-
             collectToSnapShotFlow(barsParameters) {
                 upperValue = it.getUpperValue()
                 lowerValue = it.getLowerValue()
             }
-
-            delay(400)
+            delay(150)
             animatedProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1000, easing = LinearEasing)
+                animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -203,11 +185,6 @@ private fun CoroutineScope.collectToSnapShotFlow(
     linesParameters: List<BarParameters>, makeUpdateData: (List<BarParameters>) -> Unit
 ) {
     this.launch {
-        snapshotFlow {
-            linesParameters
-        }.collect {
-            makeUpdateData(it)
-        }
+        snapshotFlow { linesParameters }.collect { makeUpdateData(it) }
     }
 }
-
