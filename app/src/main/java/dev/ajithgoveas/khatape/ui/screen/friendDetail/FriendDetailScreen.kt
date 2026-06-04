@@ -289,14 +289,14 @@ private fun FriendDetailContent(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                                         .clickable { viewModel.onEvent(FriendDetailEvent.ClearSelection) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription = "Cancel",
-                                        tint = MaterialTheme.colorScheme.onSurface
+                                        tint = MaterialTheme.colorScheme.onBackground
                                     )
                                 }
                                 Spacer(Modifier.width(16.dp))
@@ -304,7 +304,7 @@ private fun FriendDetailContent(
                                     text = "${uiState.selectedTransactionIds.size} Selected",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
                             }
 
@@ -313,14 +313,14 @@ private fun FriendDetailContent(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                                     .clickable { onOpenReminderDialog() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.Alarm,
                                     contentDescription = "Set Reminder",
-                                    tint = MaterialTheme.colorScheme.onSurface
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
                             }
                         }
@@ -334,14 +334,14 @@ private fun FriendDetailContent(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                                     .clickable { viewModel.onEvent(FriendDetailEvent.BackClicked) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.ChevronLeft,
                                     contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurface
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
                             }
 
@@ -351,14 +351,14 @@ private fun FriendDetailContent(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                                         .clickable { showMenu = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.MoreVert,
                                         contentDescription = "Options",
-                                        tint = MaterialTheme.colorScheme.onSurface
+                                        tint = MaterialTheme.colorScheme.onBackground
                                     )
                                 }
 
@@ -366,7 +366,7 @@ private fun FriendDetailContent(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
                                     offset = DpOffset(0.dp, 8.dp),
-                                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                                 ) {
                                     DropdownMenuItem(
                                         text = {

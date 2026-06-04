@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SettingsSystemDaydream
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -81,6 +80,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
@@ -397,20 +398,12 @@ private fun ProfileCard(
             modifier = Modifier.padding(24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
+            AvatarIcon(
+                name = name,
+                size = AvatarSize.L,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
             Spacer(modifier = Modifier.width(20.dp))
             Column {
                 Text(

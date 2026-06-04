@@ -3,18 +3,29 @@ package dev.ajithgoveas.khatape.ui.screen.analytics
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +57,6 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Fastfood
 import androidx.compose.material.icons.rounded.LocalPlay
 import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Icon
@@ -73,10 +83,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.BarChart
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
@@ -88,8 +100,10 @@ import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
 import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
 import org.koin.androidx.compose.koinViewModel
 import java.io.File
+import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.TextStyle
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
@@ -138,7 +152,12 @@ fun AnalyticsScreen(
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
 
-                            context.startActivity(Intent.createChooser(intent, "Share PDF Statement"))
+                            context.startActivity(
+                                Intent.createChooser(
+                                    intent,
+                                    "Share PDF Statement"
+                                )
+                            )
 
                             val toastMsg = if (isSaved) {
                                 "Saved to Downloads & opening share panel"
@@ -148,15 +167,25 @@ fun AnalyticsScreen(
                             Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             if (isSaved) {
-                                Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT)
+                                    .show()
                             } else {
-                                Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    "Export failed: ${e.localizedMessage}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     } else {
-                        Toast.makeText(context, "Failed to render PDF statement", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            "Failed to render PDF statement",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
+
                 is AnalyticsSideEffect.ShowToast -> {
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 }
@@ -205,7 +234,8 @@ private fun savePdfToDownloads(context: Context, file: File, fileName: String): 
                 true
             } else false
         } else {
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val downloadsDir =
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             val destFile = File(downloadsDir, fileName)
             file.inputStream().use { inputStream ->
                 destFile.outputStream().use { outputStream ->
@@ -228,54 +258,59 @@ private fun generateStatementPdf(
     transactions: List<StatementData>
 ): File? {
     try {
-        val pdfDocument = android.graphics.pdf.PdfDocument()
+        val pdfDocument = PdfDocument()
 
-        val paint = android.graphics.Paint()
-        val textPaint = android.graphics.Paint().apply {
+        val paint = Paint()
+        val textPaint = Paint().apply {
             isAntiAlias = true
             color = android.graphics.Color.BLACK
         }
 
         // Font faces definitions
-        val titleTypeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-        val regularTypeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+        val titleTypeface = Typeface.create(
+            Typeface.DEFAULT,
+            Typeface.BOLD
+        )
+        val regularTypeface = Typeface.create(
+            Typeface.DEFAULT,
+            Typeface.NORMAL
+        )
 
         val itemsPerPage = 22
         val totalPages = ((transactions.size + itemsPerPage - 1) / itemsPerPage).coerceAtLeast(1)
 
         for (pageIndex in 0 until totalPages) {
-            val pageInfo = android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create()
+            val pageInfo =
+                PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create()
             val page = pdfDocument.startPage(pageInfo)
             val canvas = page.canvas
 
-            var yPos = 60f
-
             // --- 1. PREMIUM IMMERSIVE DARK HEADER BAR BLOCK ---
-            paint.color = android.graphics.Color.parseColor("#121214") // Match app dark background
+            paint.color = "#121214".toColorInt() // Match app dark background
             canvas.drawRect(0f, 0f, 595f, 130f, paint)
 
             // Overlapping rings brand logo mark
-            paint.color = android.graphics.Color.parseColor("#6B58F5")
+            paint.color = "#6B58F5".toColorInt()
             canvas.drawCircle(48f, 50f, 10f, paint)
-            
-            paint.color = android.graphics.Color.WHITE
-            paint.style = android.graphics.Paint.Style.STROKE
+
+            paint.color = "#FFFFFF".toColorInt()
+            paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2.5f
             canvas.drawCircle(58f, 50f, 10f, paint)
-            paint.style = android.graphics.Paint.Style.FILL // restore fill
+            paint.style = Paint.Style.FILL // restore fill
 
             // Header elements
             textPaint.typeface = titleTypeface
             textPaint.textSize = 24f
-            textPaint.color = android.graphics.Color.WHITE
+            textPaint.color = "#FFFFFF".toColorInt()
             canvas.drawText("KhataPe", 78f, 58f, textPaint)
 
             textPaint.typeface = regularTypeface
             textPaint.textSize = 9.5f
-            textPaint.color = android.graphics.Color.parseColor("#A1A1AA") // Muted grey
+            textPaint.color = "#A1A1AA".toColorInt() // Muted gray
             canvas.drawText("Page ${pageIndex + 1} of $totalPages", 485f, 58f, textPaint)
 
-            yPos = 85f
+            var yPos = 85f
             textPaint.typeface = titleTypeface
             textPaint.textSize = 12f
             textPaint.color = android.graphics.Color.WHITE
@@ -284,84 +319,95 @@ private fun generateStatementPdf(
             yPos += 16f
             textPaint.typeface = regularTypeface
             textPaint.textSize = 9.5f
-            textPaint.color = android.graphics.Color.parseColor("#D4D4D8")
+            textPaint.color = "#D4D4D8".toColorInt()
             canvas.drawText(rangeLabel, 40f, yPos, textPaint)
 
             yPos = 130f
 
             // Sleek 3dp branded accent line below header banner
-            paint.color = android.graphics.Color.parseColor("#6B58F5")
+            paint.color = "#6B58F5".toColorInt()
             canvas.drawRect(0f, 130f, 595f, 133f, paint)
 
             // Draw balance summary highlights cards only on Page 1
             if (pageIndex == 0) {
                 yPos += 24f
-                
+
                 // --- Card 1: TOTAL RECEIVABLE (GET) ---
-                paint.color = android.graphics.Color.parseColor("#F0FDF4") // Soft Emerald Fill
+                paint.color = "#F0FDF4".toColorInt() // Soft Emerald Fill
                 canvas.drawRoundRect(40f, yPos, 195f, yPos + 66f, 8f, 8f, paint)
-                
-                paint.color = android.graphics.Color.parseColor("#DCFCE7") // Light green stroke
-                paint.style = android.graphics.Paint.Style.STROKE
+
+                paint.color = "#DCFCE7".toColorInt() // Light green stroke
+                paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f
                 canvas.drawRoundRect(40f, yPos, 195f, yPos + 66f, 8f, 8f, paint)
-                paint.style = android.graphics.Paint.Style.FILL
+                paint.style = Paint.Style.FILL
 
                 // Card 1 Text
                 textPaint.typeface = regularTypeface
                 textPaint.textSize = 8f
-                textPaint.color = android.graphics.Color.parseColor("#047857") // Dark Green Label
+                textPaint.color = "#047857".toColorInt() // Dark Green Label
                 canvas.drawText("RECEIVABLE (GET)", 50f, yPos + 22f, textPaint)
 
                 textPaint.typeface = titleTypeface
                 textPaint.textSize = 12.5f
-                textPaint.color = android.graphics.Color.parseColor("#10B981") // IncomeGreen Value
-                canvas.drawText("₹${"%,.0f".format(overview.totalReceivable)}", 50f, yPos + 46f, textPaint)
+                textPaint.color = "#10B981".toColorInt() // IncomeGreen Value
+                canvas.drawText(
+                    "₹${"%,.0f".format(overview.totalReceivable)}",
+                    50f,
+                    yPos + 46f,
+                    textPaint
+                )
 
                 // --- Card 2: TOTAL PAYABLE (GIVE) ---
-                paint.color = android.graphics.Color.parseColor("#FEF2F2") // Soft Rose Fill
+                paint.color = "#FEF2F2".toColorInt() // Soft Rose Fill
                 canvas.drawRoundRect(210f, yPos, 365f, yPos + 66f, 8f, 8f, paint)
-                
-                paint.color = android.graphics.Color.parseColor("#FEE2E2") // Light red stroke
-                paint.style = android.graphics.Paint.Style.STROKE
+
+                paint.color = "#FEE2E2".toColorInt() // Light red stroke
+                paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f
                 canvas.drawRoundRect(210f, yPos, 365f, yPos + 66f, 8f, 8f, paint)
-                paint.style = android.graphics.Paint.Style.FILL
+                paint.style = Paint.Style.FILL
 
                 // Card 2 Text
                 textPaint.typeface = regularTypeface
                 textPaint.textSize = 8f
-                textPaint.color = android.graphics.Color.parseColor("#B91C1C") // Dark Red Label
+                textPaint.color = "#B91C1C".toColorInt() // Dark Red Label
                 canvas.drawText("PAYABLE (GIVE)", 220f, yPos + 22f, textPaint)
 
                 textPaint.typeface = titleTypeface
                 textPaint.textSize = 12.5f
-                textPaint.color = android.graphics.Color.parseColor("#EF4444") // ExpenseRed Value
-                canvas.drawText("₹${"%,.0f".format(overview.totalPayable)}", 220f, yPos + 46f, textPaint)
+                textPaint.color = "#EF4444".toColorInt() // ExpenseRed Value
+                canvas.drawText(
+                    "₹${"%,.0f".format(overview.totalPayable)}",
+                    220f,
+                    yPos + 46f,
+                    textPaint
+                )
 
                 // --- Card 3: NET POSITION ---
-                paint.color = android.graphics.Color.parseColor("#F5F3FF") // Soft Brand Indigo Fill
+                paint.color = "#F5F3FF".toColorInt() // Soft Brand Indigo Fill
                 canvas.drawRoundRect(380f, yPos, 555f, yPos + 66f, 8f, 8f, paint)
-                
-                paint.color = android.graphics.Color.parseColor("#E0E0FF") // Light purple stroke
-                paint.style = android.graphics.Paint.Style.STROKE
+
+                paint.color = "#E0E0FF".toColorInt() // Light purple stroke
+                paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1f
                 canvas.drawRoundRect(380f, yPos, 555f, yPos + 66f, 8f, 8f, paint)
-                paint.style = android.graphics.Paint.Style.FILL
+                paint.style = Paint.Style.FILL
 
                 // Card 3 Text
                 textPaint.typeface = regularTypeface
                 textPaint.textSize = 8f
-                textPaint.color = android.graphics.Color.parseColor("#6B58F5") // Purple brand Label
+                textPaint.color = "#6B58F5".toColorInt() // Purple brand Label
                 canvas.drawText("NET POSITION", 390f, yPos + 22f, textPaint)
 
                 // Net Capsule Badge inside Card 3
                 val isNetCredit = overview.netBalance >= 0
                 val badgeColor = if (isNetCredit) "#10B981" else "#EF4444"
-                paint.color = android.graphics.Color.parseColor(badgeColor)
+                paint.color = badgeColor.toColorInt()
 
-                val netText = "${if (isNetCredit) "+" else ""}₹${"%,.0f".format(overview.netBalance)}"
-                
+                val netText =
+                    "${if (isNetCredit) "+" else ""}₹${"%,.0f".format(overview.netBalance)}"
+
                 textPaint.textSize = 9.5f
                 textPaint.typeface = titleTypeface
                 val textWidth = textPaint.measureText(netText)
@@ -381,15 +427,15 @@ private fun generateStatementPdf(
             }
 
             // --- 2. TABLE HEADERS RENDER ---
-            paint.color = android.graphics.Color.parseColor("#F4F5F9") // Clean header grey fill
+            paint.color = "#F4F5F9".toColorInt() // Clean header gray fill
             canvas.drawRect(40f, yPos, 555f, yPos + 24f, paint)
 
             // Draw line border around header
-            paint.color = android.graphics.Color.parseColor("#E4E4E7")
-            paint.style = android.graphics.Paint.Style.STROKE
+            paint.color = "#E4E4E7".toColorInt()
+            paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1f
             canvas.drawRect(40f, yPos, 555f, yPos + 24f, paint)
-            paint.style = android.graphics.Paint.Style.FILL
+            paint.style = Paint.Style.FILL
 
             textPaint.typeface = titleTypeface
             textPaint.textSize = 9f
@@ -414,30 +460,31 @@ private fun generateStatementPdf(
 
                 // Alternating light row backgrounds for editorial style
                 if (i % 2 == 1) {
-                    paint.color = android.graphics.Color.parseColor("#FAFAFA")
+                    paint.color = "#FAFAFA".toColorInt()
                     canvas.drawRect(40f, yPos, 555f, yPos + 22f, paint)
                 }
 
-                textPaint.color = android.graphics.Color.BLACK
+                textPaint.color = "#000000".toColorInt()
                 canvas.drawText(tx.date, 48f, yPos + 14f, textPaint)
                 canvas.drawText(tx.friendName, 160f, yPos + 14f, textPaint)
 
                 // Try to parse tag from description (e.g. "[Food] Coffee" or "Coffee [Food]")
-                val tagRegex = "\\[(.*?)\\]".toRegex()
+                val tagRegex = "\\[(.*?)]".toRegex()
                 val matchResult = tagRegex.find(tx.description)
                 val tagText = matchResult?.groups?.get(1)?.value
-                val cleanDesc = tx.description.replace(tagRegex, "").replace("\\s+".toRegex(), " ").trim()
+                val cleanDesc =
+                    tx.description.replace(tagRegex, "").replace("\\s+".toRegex(), " ").trim()
 
                 var descX = 270f
-                if (tagText != null && tagText.isNotEmpty()) {
+                if (!tagText.isNullOrEmpty()) {
                     // Draw a tiny category tag pill
-                    val tagPaint = android.graphics.Paint().apply {
+                    val tagPaint = Paint().apply {
                         isAntiAlias = true
-                        color = android.graphics.Color.parseColor("#F4F5F9") // Light grey pill
+                        color = "#F4F5F9".toColorInt() // Light gray pill
                     }
-                    val tagTextPaint = android.graphics.Paint().apply {
+                    val tagTextPaint = Paint().apply {
                         isAntiAlias = true
-                        color = android.graphics.Color.parseColor("#71717A") // Muted grey text
+                        color = "#71717A".toColorInt() // Muted gray text
                         textSize = 6.5f
                         typeface = titleTypeface
                     }
@@ -446,8 +493,16 @@ private fun generateStatementPdf(
                     val pillHeight = 11f
                     val pillTop = yPos + 4f
                     val pillBottom = pillTop + pillHeight
-                    canvas.drawRoundRect(descX, pillTop, descX + pillWidth, pillBottom, 3f, 3f, tagPaint)
-                    
+                    canvas.drawRoundRect(
+                        descX,
+                        pillTop,
+                        descX + pillWidth,
+                        pillBottom,
+                        3f,
+                        3f,
+                        tagPaint
+                    )
+
                     canvas.drawText(tagText.uppercase(), descX + 4f, pillTop + 8f, tagTextPaint)
                     descX += pillWidth + 6f
                 }
@@ -458,7 +513,7 @@ private fun generateStatementPdf(
                 textPaint.color = android.graphics.Color.BLACK
                 val descWidth = textPaint.measureText(desc)
                 if (descWidth > maxDescWidth) {
-                    while (desc.isNotEmpty() && textPaint.measureText(desc + "...") > maxDescWidth) {
+                    while (desc.isNotEmpty() && textPaint.measureText("$desc...") > maxDescWidth) {
                         desc = desc.dropLast(1)
                     }
                     desc = desc.trim() + "..."
@@ -469,36 +524,44 @@ private fun generateStatementPdf(
                 val typeLabel = if (tx.isCredit) "RECEIVABLE" else "PAYABLE"
                 val typeBg = if (tx.isCredit) "#E8F8F0" else "#FEE2E2"
                 val typeFg = if (tx.isCredit) "#047857" else "#B91C1C"
-                
-                val typePaint = android.graphics.Paint().apply {
+
+                val typePaint = Paint().apply {
                     isAntiAlias = true
-                    color = android.graphics.Color.parseColor(typeBg)
+                    color = typeBg.toColorInt()
                 }
-                val typeTextPaint = android.graphics.Paint().apply {
+                val typeTextPaint = Paint().apply {
                     isAntiAlias = true
-                    color = android.graphics.Color.parseColor(typeFg)
+                    color = typeFg.toColorInt()
                     textSize = 6.5f
                     typeface = titleTypeface
                 }
-                
+
                 val typeTextWidth = typeTextPaint.measureText(typeLabel)
                 val typePillWidth = typeTextWidth + 8f
                 val typePillHeight = 11f
                 val typePillTop = yPos + 4f
                 val typePillBottom = typePillTop + typePillHeight
-                canvas.drawRoundRect(410f, typePillTop, 410f + typePillWidth, typePillBottom, 3f, 3f, typePaint)
+                canvas.drawRoundRect(
+                    410f,
+                    typePillTop,
+                    410f + typePillWidth,
+                    typePillBottom,
+                    3f,
+                    3f,
+                    typePaint
+                )
                 canvas.drawText(typeLabel, 414f, typePillTop + 8f, typeTextPaint)
 
                 // Amount
                 textPaint.typeface = titleTypeface
                 val amtColor = if (tx.isCredit) "#10B981" else "#EF4444"
-                textPaint.color = android.graphics.Color.parseColor(amtColor)
+                textPaint.color = amtColor.toColorInt()
                 val amtLabel = "${if (tx.isCredit) "+" else "-"}₹${"%,.0f".format(tx.amount)}"
                 canvas.drawText(amtLabel, 490f, yPos + 14f, textPaint)
                 textPaint.typeface = regularTypeface
 
                 // Structural grid separator
-                paint.color = android.graphics.Color.parseColor("#F4F4F5")
+                paint.color = "#F4F4F5".toColorInt()
                 canvas.drawLine(40f, yPos + 22f, 555f, yPos + 22f, paint)
 
                 yPos += 22f
@@ -507,18 +570,30 @@ private fun generateStatementPdf(
             // --- 4. PAGE FOOTERS ---
             if (pageIndex == totalPages - 1) {
                 yPos += 20f
-                
+
                 // Muted gray line for footer separator
-                paint.color = android.graphics.Color.parseColor("#E4E4E7")
+                paint.color = "#E4E4E7".toColorInt()
                 canvas.drawLine(40f, yPos, 555f, yPos, paint)
-                
+
                 yPos += 14f
                 textPaint.typeface = regularTypeface
                 textPaint.textSize = 8f
-                textPaint.color = android.graphics.Color.GRAY
-                canvas.drawText("KhataPe ledger accounts are maintained securely on-device.", 40f, yPos, textPaint)
+                textPaint.color = "#808080".toColorInt()
+                canvas.drawText(
+                    "KhataPe ledger accounts are maintained securely on-device.",
+                    40f,
+                    yPos,
+                    textPaint
+                )
                 yPos += 10f
-                canvas.drawText("Generated on ${java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}", 40f, yPos, textPaint)
+                canvas.drawText(
+                    "Generated on ${
+                        SimpleDateFormat(
+                            "dd MMM yyyy, HH:mm",
+                            Locale.getDefault()
+                        ).format(Date())
+                    }", 40f, yPos, textPaint
+                )
             }
 
             pdfDocument.finishPage(page)
@@ -710,6 +785,7 @@ private fun AnalyticsContent(
                                 Spacer(modifier = Modifier.height(32.dp))
                             }
                         }
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                             TimeframeSegmentedControl(
@@ -719,7 +795,7 @@ private fun AnalyticsContent(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(48.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         // Net Position - Editorial Display
                         AnimatedVisibility(
@@ -735,15 +811,24 @@ private fun AnalyticsContent(
                                     letterSpacing = 0.5.sp
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "₹${"%,.0f".format(abs(uiState.overview.netBalance))}",
-                                    style = MaterialTheme.typography.displayLarge.copy(
-                                        fontSize = 60.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = (-2.5).sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                AnimatedContent(
+                                    targetState = uiState.overview.netBalance,
+                                    transitionSpec = {
+                                        slideInVertically { height -> height } + fadeIn() togetherWith
+                                                slideOutVertically { height -> -height } + fadeOut()
+                                    },
+                                    label = "NetBalanceAnim"
+                                ) { balance ->
+                                    Text(
+                                        text = "₹${"%,.0f".format(abs(balance))}",
+                                        style = MaterialTheme.typography.displayLarge.copy(
+                                            fontSize = 60.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = (-2.5).sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
 
                                 if (uiState.overview.totalReceivable > 0) {
                                     val savingsRate =
@@ -791,7 +876,16 @@ private fun AnalyticsContent(
                                     remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
                                         uiState.cashFlowLabels.ifEmpty {
                                             when (uiState.selectedTimeframe) {
-                                                0 -> listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+                                                0 -> listOf(
+                                                    "Sun",
+                                                    "Mon",
+                                                    "Tue",
+                                                    "Wed",
+                                                    "Thu",
+                                                    "Fri",
+                                                    "Sat"
+                                                )
+
                                                 1 -> listOf("W1", "W2", "W3", "W4")
                                                 2 -> {
                                                     val currentMonth = LocalDate.now()
@@ -802,7 +896,15 @@ private fun AnalyticsContent(
                                                         )
                                                     }
                                                 }
-                                                else -> listOf("Jan", "Mar", "May", "Jul", "Sep", "Nov")
+
+                                                else -> listOf(
+                                                    "Jan",
+                                                    "Mar",
+                                                    "May",
+                                                    "Jul",
+                                                    "Sep",
+                                                    "Nov"
+                                                )
                                             }
                                         }
                                     }
@@ -845,7 +947,7 @@ private fun AnalyticsContent(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(56.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                             AnalyticsCard(
@@ -855,14 +957,14 @@ private fun AnalyticsContent(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(48.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         BudgetProgressCard(
                             totalExpense = uiState.overview.totalPayable,
                             budgetLimit = uiState.budgetLimit
                         )
 
-                        Spacer(modifier = Modifier.height(64.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         Text(
                             text = "Distribution Breakdown",
@@ -871,7 +973,7 @@ private fun AnalyticsContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 24.dp)
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                             DistributionDonutCard(
@@ -883,7 +985,7 @@ private fun AnalyticsContent(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(64.dp))
+                        Spacer(modifier = Modifier.height(40.dp))
 
                         Row(
                             modifier = Modifier
@@ -925,17 +1027,19 @@ private fun AnalyticsContent(
                 )
             }
         } else {
-            items(listData) { data ->
+            items(listData, key = { it.partName }) { data ->
                 if (isShowingCategories) {
                     SpentByCategoryItem(
                         categoryName = data.partName,
-                        amount = data.data
+                        amount = data.data,
+                        modifier = Modifier.animateItem()
                     )
                 } else {
                     SpentByFriendItem(
                         friendName = data.partName,
                         amount = data.data,
-                        isCredit = !isShowingDebts
+                        isCredit = !isShowingDebts,
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -949,20 +1053,21 @@ private fun InsightCard(text: String) {
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier.width(280.dp),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
         )
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val iconSize = AvatarSize.M
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                    .size(iconSize.dimension)
+                    .clip(RoundedCornerShape(iconSize.cornerRadius))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -972,7 +1077,7 @@ private fun InsightCard(text: String) {
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -987,6 +1092,12 @@ private fun InsightCard(text: String) {
 
 @Composable
 fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdate: (Int) -> Unit) {
+    val alignmentBias by animateFloatAsState(
+        targetValue = -1f + (2f / (options.size - 1).coerceAtLeast(1)) * selectedIndex,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        label = "timeframe_alignment"
+    )
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         shape = RoundedCornerShape(24.dp),
@@ -994,38 +1105,48 @@ fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdat
             .fillMaxWidth()
             .height(60.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(6.dp)
         ) {
-            options.forEachIndexed { index, title ->
-                val isSelected = selectedIndex == index
-                val bgColor by animateColorAsState(
-                    if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                    label = "bg"
-                )
-                val textColor by animateColorAsState(
-                    if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "text"
-                )
+            // Sliding background pill
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(1f / options.size)
+                    .align(BiasAlignment(alignmentBias, 0f))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.onSurface)
+            )
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(bgColor)
-                        .clickable { onUpdate(index) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title,
-                        color = textColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold
+            // Content text buttons
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                options.forEachIndexed { index, title ->
+                    val isSelected = selectedIndex == index
+                    val textColor by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "text_color"
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onUpdate(index) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = title,
+                            color = textColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -1044,7 +1165,7 @@ private fun BudgetProgressCard(totalExpense: Double, budgetLimit: Double) {
             .padding(horizontal = 24.dp),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
         )
@@ -1116,7 +1237,7 @@ private fun DistributionDonutCard(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         modifier = Modifier.fillMaxWidth(),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
         )
@@ -1128,46 +1249,18 @@ private fun DistributionDonutCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Categories vs Contacts Selection Toggle
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SegmentPillSmall(
-                            text = "TAGS",
-                            isSelected = isShowingCategories
-                        ) { onShowingCategoriesChange(true) }
-                        SegmentPillSmall(
-                            text = "CONTACTS",
-                            isSelected = !isShowingCategories
-                        ) { onShowingCategoriesChange(false) }
-                    }
-                }
+                SegmentedControlSmall(
+                    options = listOf("TAGS", "CONTACTS"),
+                    selectedIndex = if (isShowingCategories) 0 else 1,
+                    onOptionSelected = { index -> onShowingCategoriesChange(index == 0) }
+                )
 
                 // Debts vs Receivables Selection Toggle
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SegmentPillSmall(
-                            text = "EXPENSES",
-                            isSelected = isShowingDebts
-                        ) { onShowingDebtsChange(true) }
-                        SegmentPillSmall(
-                            text = "INCOME",
-                            isSelected = !isShowingDebts
-                        ) { onShowingDebtsChange(false) }
-                    }
-                }
+                SegmentedControlSmall(
+                    options = listOf("DEBITS", "CREDITS"),
+                    selectedIndex = if (isShowingDebts) 0 else 1,
+                    onOptionSelected = { index -> onShowingDebtsChange(index == 0) }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1178,22 +1271,32 @@ private fun DistributionDonutCard(
                     .height(260.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (rawData.isNotEmpty() && chartData.sumOf { it.data } > 0.0) {
-                    PieChart(
-                        modifier = Modifier.fillMaxSize(),
-                        pieChartData = chartData,
-                        legendPosition = LegendPosition.BOTTOM,
-                        descriptionStyle = MaterialTheme.typography.labelSmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.ExtraBold
+                Crossfade(
+                    targetState = chartData to (rawData.isNotEmpty() && chartData.sumOf { it.data } > 0.0),
+                    label = "PieChartCrossfade"
+                ) { (currentChartData, hasData) ->
+                    if (hasData) {
+                        PieChart(
+                            modifier = Modifier.fillMaxSize(),
+                            pieChartData = currentChartData,
+                            legendPosition = LegendPosition.BOTTOM,
+                            descriptionStyle = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         )
-                    )
-                } else {
-                    Text(
-                        text = "No allocation records in this range",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No allocation records in this range",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1201,37 +1304,79 @@ private fun DistributionDonutCard(
 }
 
 @Composable
-private fun SegmentPillSmall(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    val bgColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-        label = "bg"
-    )
-    val textColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "text"
+private fun SegmentedControlSmall(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit
+) {
+    val alignmentBias by animateFloatAsState(
+        targetValue = if (selectedIndex == 0) -1f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        label = "pill_alignment"
     )
 
-    Box(
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp))
-            .background(bgColor)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center
+            .height(32.dp)
+            .width(170.dp)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-            fontWeight = FontWeight.Black,
-            color = textColor,
-            letterSpacing = 0.5.sp
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp)
+        ) {
+            // Sliding background pill
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.5f)
+                    .align(BiasAlignment(alignmentBias, 0f))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.onSurface)
+            )
+
+            // Content text buttons on top
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                options.forEachIndexed { index, text ->
+                    val isSelected = selectedIndex == index
+                    val textColor by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "text_color"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOptionSelected(index) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            fontWeight = FontWeight.Black,
+                            color = textColor,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun SpentByCategoryItem(categoryName: String, amount: Double) {
+private fun SpentByCategoryItem(
+    categoryName: String,
+    amount: Double,
+    modifier: Modifier = Modifier
+) {
     val icon: ImageVector = when (categoryName) {
         "Food" -> Icons.Rounded.Fastfood
         "Commute" -> Icons.Rounded.DirectionsCar
@@ -1243,25 +1388,34 @@ private fun SpentByCategoryItem(categoryName: String, amount: Double) {
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Category Icon - Styled to match AvatarIcon
+            val iconSize = AvatarSize.M
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+                    .size(iconSize.dimension)
+                    .clip(RoundedCornerShape(iconSize.cornerRadius))
+                    .background(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -1292,22 +1446,29 @@ private fun SpentByCategoryItem(categoryName: String, amount: Double) {
 }
 
 @Composable
-private fun SpentByFriendItem(friendName: String, amount: Double, isCredit: Boolean) {
+private fun SpentByFriendItem(
+    friendName: String,
+    amount: Double,
+    isCredit: Boolean,
+    modifier: Modifier = Modifier
+) {
     val accentColor = if (isCredit) IncomeGreen else ExpenseRed
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AvatarIcon(
                 name = friendName,
-                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                size = AvatarSize.M,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                contentColor = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(Modifier.width(16.dp))

@@ -60,6 +60,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
 import dev.ajithgoveas.khatape.ui.screen.friends.CreateFriendSideEffect
 import dev.ajithgoveas.khatape.ui.screen.friends.CreateFriendViewModel
@@ -419,8 +420,8 @@ fun BottomNavigationBar(navController: NavController) {
                             ) {
                                 AvatarIcon(
                                     name = friend.name,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.size(40.dp)
+                                    size = AvatarSize.M,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(

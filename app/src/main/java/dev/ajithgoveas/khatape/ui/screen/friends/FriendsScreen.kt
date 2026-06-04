@@ -3,6 +3,7 @@ package dev.ajithgoveas.khatape.ui.screen.friends
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -60,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
 import dev.ajithgoveas.khatape.ui.navigation.Route
@@ -92,7 +95,6 @@ fun FriendsScreen(
                 is CreateFriendSideEffect.FriendCreated -> navController.navigate(
                     Route.FriendDetail(effect.id)
                 )
-
                 is CreateFriendSideEffect.ShowError -> snackBarHostState.showSnackbar(effect.message)
             }
         }
@@ -144,12 +146,12 @@ fun FriendsScreen(
         snackbarHost = { SnackbarHost(snackBarHostState) }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // Contextual Header Background Overlay
+            // Immersive Dark Header Backdrop Container matching FriendDetail Screen
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.38f)
-                    .background(Color(0xFF121214)) // Locked matching immersive top backgrounds
+                    .background(MaterialTheme.colorScheme.background)
             )
 
             LazyColumn(
@@ -161,100 +163,32 @@ fun FriendsScreen(
             ) {
                 // --- 1. IMMERSIVE DARK HEADER SECTION ---
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 24.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)
-                    ) {
-                        Text(
-                            text = "Directory",
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${summaries.size} active accounts linked",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-
-                        Spacer(modifier = Modifier.height(28.dp))
-
-                        // Extracted Interactive Search Bar
-                        DynamicSearchBar(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "Search friends or ledgers..."
-                        )
-                    }
+                    FriendsHeader(
+                        totalLinked = summaries.size,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it }
+                    )
                 }
 
                 // --- 2. BRIDGING METRIC OVERLAP ---
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(65.dp)
-                                .background(Color(0xFF121214))
-                        )
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 65.dp),
-                            shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Spacer(modifier = Modifier.height(80.dp))
-                        }
-
-                        KhataOverviewStrip(
-                            summaries = summaries,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                    }
+                    FriendsOverviewSection(summaries = summaries)
                 }
 
                 // --- 3. FILTER ACTIONS & SEGMENTS ---
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                    ) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(bottom = 20.dp)
-                        ) {
-                            items(FriendFilterType.entries.toTypedArray()) { filter ->
-                                FilterPill(
-                                    label = filter.name.replace("_", " "),
-                                    isSelected = selectedFilter == filter,
-                                    onClick = { selectedFilter = filter }
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "ALL LEDGERS",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            letterSpacing = 1.5.sp,
-                            modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 12.dp)
-                        )
-                    }
+                    FilterRow(
+                        selectedFilter = selectedFilter,
+                        onFilterSelected = { selectedFilter = it }
+                    )
                 }
 
                 // --- 4. LIST RUNTIME LOOP ---
                 if (processedSummaries.isEmpty()) {
-                    item { EmptyState() }
+                    item { FriendsEmptyState() }
                 } else {
                     items(processedSummaries, key = { it.friendId }) { summary ->
-                        FriendCard(
+                        FriendListItem(
                             summary = summary,
                             onClick = {
                                 navController.navigate(Route.FriendDetail(summary.friendId))
@@ -279,94 +213,72 @@ fun FriendsScreen(
 }
 
 @Composable
-fun DynamicSearchBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
+private fun FriendsHeader(
+    totalLinked: Int,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-    // Smooth transition animations for focus highlights
-    val containerBorderThickness by animateDpAsState(
-        targetValue = if (isFocused) 2.dp else 1.dp,
-        animationSpec = spring(),
-        label = "border_width"
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (isFocused) Color(0xFF1E1E24) else Color(0xFF232329).copy(alpha = 0.6f),
-        label = "bg_color"
-    )
-
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        border = if (isFocused) androidx.compose.foundation.BorderStroke(
-            containerBorderThickness,
-            Color.White.copy(alpha = 0.15f)
-        ) else null
+            .padding(top = 24.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.4f),
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.4f)
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    interactionSource = interactionSource,
-                    cursorBrush = SolidColor(Color.White),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-            }
-            if (value.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .clickable { onValueChange("") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Clear,
-                        contentDescription = "Clear",
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = "Directory",
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Black,
+            color = Color.White
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "$totalLinked active accounts linked",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        DynamicSearchBar(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            placeholder = "Search friends or ledgers..."
+        )
     }
 }
 
 @Composable
-fun KhataOverviewStrip(
+private fun FriendsOverviewSection(
+    summaries: List<FriendSummary>,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(65.dp)
+                .background(MaterialTheme.colorScheme.background)
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 65.dp),
+            shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Spacer(modifier = Modifier.height(80.dp))
+        }
+
+        KhataOverviewStrip(
+            summaries = summaries,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        )
+    }
+}
+
+@Composable
+private fun KhataOverviewStrip(
     summaries: List<FriendSummary>,
     modifier: Modifier = Modifier
 ) {
@@ -378,7 +290,7 @@ fun KhataOverviewStrip(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 14.dp,
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.surfaceVariant
         )
@@ -425,19 +337,56 @@ private fun BalanceItem(label: String, amount: Double, color: Color) {
 }
 
 @Composable
+private fun FilterRow(
+    selectedFilter: FriendFilterType,
+    onFilterSelected: (FriendFilterType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(bottom = 20.dp)
+        ) {
+            items(FriendFilterType.entries.toTypedArray()) { filter ->
+                FilterPill(
+                    label = filter.name.replace("_", " "),
+                    isSelected = selectedFilter == filter,
+                    onClick = { onFilterSelected(filter) }
+                )
+            }
+        }
+
+        Text(
+            text = "ALL LEDGERS",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            letterSpacing = 1.5.sp,
+            modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 12.dp)
+        )
+    }
+}
+
+@Composable
 private fun FilterPill(
     label: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFF1E1E2D) else MaterialTheme.colorScheme.surfaceVariant.copy(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant.copy(
             alpha = 0.3f
         ),
         label = "pill_bg"
     )
     val textColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "pill_text"
     )
 
@@ -445,7 +394,7 @@ private fun FilterPill(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = bgColor,
-        modifier = Modifier.height(40.dp)
+        modifier = modifier.height(40.dp)
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 18.dp),
@@ -462,7 +411,7 @@ private fun FilterPill(
 }
 
 @Composable
-fun FriendCard(
+private fun FriendListItem(
     summary: FriendSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -487,6 +436,7 @@ fun FriendCard(
         ) {
             AvatarIcon(
                 name = summary.name,
+                size = AvatarSize.M,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             )
 
@@ -546,9 +496,11 @@ fun FriendCard(
 }
 
 @Composable
-private fun EmptyState() {
+private fun FriendsEmptyState(
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 56.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -579,5 +531,91 @@ private fun EmptyState() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+fun DynamicSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    val containerBorderThickness by animateDpAsState(
+        targetValue = if (isFocused) 2.dp else 1.dp,
+        animationSpec = spring(),
+        label = "border_width"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (isFocused) Color(0xFF1E1E24) else Color(0xFF232329).copy(alpha = 0.6f),
+        label = "bg_color"
+    )
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = if (isFocused) BorderStroke(
+            containerBorderThickness,
+            Color.White.copy(alpha = 0.15f)
+        ) else null
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.4f),
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.4f)
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    interactionSource = interactionSource,
+                    cursorBrush = SolidColor(Color.White),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = Color.White,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+            if (value.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .clickable { onValueChange("") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Clear,
+                        contentDescription = "Clear",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
     }
 }

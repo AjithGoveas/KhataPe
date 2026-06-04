@@ -52,6 +52,7 @@ import dev.ajithgoveas.khatape.domain.model.FriendSummary
 import dev.ajithgoveas.khatape.domain.usecase.analytics.TrendResult
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
+import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.LineChart
@@ -141,7 +142,9 @@ fun DashboardScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AvatarIcon(
                                     name = userName,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    size = AvatarSize.M,
+                                    containerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
+                                    contentColor = MaterialTheme.colorScheme.onBackground
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
@@ -163,13 +166,13 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.Search,
                                     contentDescription = "Search",
-                                    tint = MaterialTheme.colorScheme.onSurface
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
                             }
                         }
@@ -219,7 +222,7 @@ fun DashboardScreen(
                                                 cal.set(java.util.Calendar.SECOND, 59)
                                                 cal.timeInMillis to valStr
                                             } else null
-                                        } catch (e: Exception) {
+                                        } catch (_: Exception) {
                                             null
                                         }
                                     }.sortedBy { it.first }
@@ -441,20 +444,12 @@ private fun DesignTransactionItem(
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = summary.name.first().toString().uppercase(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            AvatarIcon(
+                name = summary.name,
+                size = AvatarSize.M,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
 
             Spacer(Modifier.width(16.dp))
 
