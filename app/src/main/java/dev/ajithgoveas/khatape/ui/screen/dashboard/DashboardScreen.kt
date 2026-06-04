@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -193,83 +194,94 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.height(32.dp))
 
-                    val (lineParams, xAxisLabels) = when (val trend = netWorthTrendState) {
-                        is TrendResult.Success -> {
-                            val sdf = java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault())
-                            val dayNameFormatter = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
-                            
-                            val trendPoints = trend.labels.zip(trend.lineParameters.data).mapNotNull { (lbl, valStr) ->
-                                try {
-                                    val parsedDate = sdf.parse(lbl)
-                                    if (parsedDate != null) {
-                                        val cal = java.util.Calendar.getInstance()
-                                        cal.time = parsedDate
-                                        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-                                        cal.set(java.util.Calendar.YEAR, currentYear)
-                                        cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
-                                        cal.set(java.util.Calendar.MINUTE, 59)
-                                        cal.set(java.util.Calendar.SECOND, 59)
-                                        cal.timeInMillis to valStr
-                                    } else null
-                                } catch (e: Exception) {
-                                    null
-                                }
-                            }.sortedBy { it.first }
+                    val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
+                        when (val trend = netWorthTrendState) {
+                            is TrendResult.Success -> {
+                                val sdf = java.text.SimpleDateFormat(
+                                    "dd MMM",
+                                    java.util.Locale.getDefault()
+                                )
+                                val dayNameFormatter =
+                                    java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
 
-                            val consecutiveData = mutableListOf<Double>()
-                            val consecutiveLabels = mutableListOf<String>()
+                                val trendPoints = trend.labels.zip(trend.lineParameters.data)
+                                    .mapNotNull { (lbl, valStr) ->
+                                        try {
+                                            val parsedDate = sdf.parse(lbl)
+                                            if (parsedDate != null) {
+                                                val cal = java.util.Calendar.getInstance()
+                                                cal.time = parsedDate
+                                                val currentYear = java.util.Calendar.getInstance()
+                                                    .get(java.util.Calendar.YEAR)
+                                                cal.set(java.util.Calendar.YEAR, currentYear)
+                                                cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
+                                                cal.set(java.util.Calendar.MINUTE, 59)
+                                                cal.set(java.util.Calendar.SECOND, 59)
+                                                cal.timeInMillis to valStr
+                                            } else null
+                                        } catch (e: Exception) {
+                                            null
+                                        }
+                                    }.sortedBy { it.first }
 
-                            val cal = java.util.Calendar.getInstance()
-                            cal.add(java.util.Calendar.DAY_OF_YEAR, -6)
+                                val consecutiveData = mutableListOf<Double>()
+                                val consecutiveLabels = mutableListOf<String>()
 
-                            var lastBalance = 0.0
-                            val windowStartMillis = cal.run {
-                                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                                set(java.util.Calendar.MINUTE, 0)
-                                set(java.util.Calendar.SECOND, 0)
-                                set(java.util.Calendar.MILLISECOND, 0)
-                                timeInMillis
-                            }
+                                val cal = java.util.Calendar.getInstance()
+                                cal.add(java.util.Calendar.DAY_OF_YEAR, -6)
 
-                            val pointBeforeWindow = trendPoints.lastOrNull { it.first < windowStartMillis }
-                            if (pointBeforeWindow != null) {
-                                lastBalance = pointBeforeWindow.second
-                            }
-
-                            for (i in 0..6) {
-                                val dayEnd = cal.run {
-                                    set(java.util.Calendar.HOUR_OF_DAY, 23)
-                                    set(java.util.Calendar.MINUTE, 59)
-                                    set(java.util.Calendar.SECOND, 59)
-                                    set(java.util.Calendar.MILLISECOND, 999)
+                                var lastBalance = 0.0
+                                val windowStartMillis = cal.run {
+                                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                    set(java.util.Calendar.MINUTE, 0)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
                                     timeInMillis
                                 }
 
-                                val latestPointBeforeOrOnDay = trendPoints.lastOrNull { it.first <= dayEnd }
-                                if (latestPointBeforeOrOnDay != null) {
-                                    lastBalance = latestPointBeforeOrOnDay.second
+                                val pointBeforeWindow =
+                                    trendPoints.lastOrNull { it.first < windowStartMillis }
+                                if (pointBeforeWindow != null) {
+                                    lastBalance = pointBeforeWindow.second
                                 }
 
-                                consecutiveData.add(lastBalance)
-                                consecutiveLabels.add(dayNameFormatter.format(cal.time))
-                                
-                                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                                for (i in 0..6) {
+                                    val dayEnd = cal.run {
+                                        set(java.util.Calendar.HOUR_OF_DAY, 23)
+                                        set(java.util.Calendar.MINUTE, 59)
+                                        set(java.util.Calendar.SECOND, 59)
+                                        set(java.util.Calendar.MILLISECOND, 999)
+                                        timeInMillis
+                                    }
+
+                                    val latestPointBeforeOrOnDay =
+                                        trendPoints.lastOrNull { it.first <= dayEnd }
+                                    if (latestPointBeforeOrOnDay != null) {
+                                        lastBalance = latestPointBeforeOrOnDay.second
+                                    }
+
+                                    consecutiveData.add(lastBalance)
+                                    consecutiveLabels.add(dayNameFormatter.format(cal.time))
+
+                                    cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                                }
+
+                                val params = trend.lineParameters.copy(
+                                    data = consecutiveData,
+                                    lineColor = Color.White
+                                )
+                                params to consecutiveLabels
                             }
 
-                            val params = trend.lineParameters.copy(
-                                data = consecutiveData,
-                                lineColor = MaterialTheme.colorScheme.onBackground
-                            )
-                            params to consecutiveLabels
-                        }
-                        is TrendResult.Empty -> {
-                            LineParameters(
-                                label = "Trend",
-                                data = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                                lineColor = MaterialTheme.colorScheme.onBackground,
-                                lineType = LineType.CURVED_LINE,
-                                lineShadow = true
-                            ) to fallbackXAxisLabels
+                            is TrendResult.Empty -> {
+                                LineParameters(
+                                    label = "Trend",
+                                    data = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                                    lineColor = Color.White,
+                                    lineType = LineType.CURVED_LINE,
+                                    lineShadow = true
+                                ) to fallbackXAxisLabels
+                            }
                         }
                     }
 
