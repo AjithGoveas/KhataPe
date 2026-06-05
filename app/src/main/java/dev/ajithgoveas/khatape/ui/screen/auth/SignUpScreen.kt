@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import dev.ajithgoveas.khatape.ui.components.PillTextField
 
 @Composable
@@ -62,6 +63,7 @@ fun SignUpScreen(
     onNavigateToHome: () -> Unit,
 ) {
     val context = LocalContext.current
+    val khataColors = LocalKhataColors.current
 
     // Animation States
     val visibleState = remember {
@@ -91,7 +93,7 @@ fun SignUpScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(khataColors.headerSurface)
                         .statusBarsPadding()
                         .padding(horizontal = 32.dp)
                         .padding(top = 32.dp, bottom = 12.dp)
@@ -113,14 +115,14 @@ fun SignUpScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .background(
-                                            color = MaterialTheme.colorScheme.onBackground,
+                                            color = khataColors.onHeaderSurface,
                                             shape = RoundedCornerShape(12.dp)
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "K",
-                                        color = MaterialTheme.colorScheme.background,
+                                        color = khataColors.headerSurface,
                                         style = MaterialTheme.typography.titleLarge.copy(
                                             fontWeight = FontWeight.Black,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
@@ -133,7 +135,7 @@ fun SignUpScreen(
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 0.5.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = khataColors.onHeaderSurface
                                 )
                             }
                         }
@@ -152,12 +154,12 @@ fun SignUpScreen(
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = (-1.2).sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = khataColors.onHeaderSurface
                                 )
                                 Text(
                                     text = "Join the community and start tracking your split flows.",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+                                    color = khataColors.onHeaderSurface.copy(alpha = 0.75f),
                                     lineHeight = 24.sp
                                 )
                             }
@@ -178,7 +180,7 @@ fun SignUpScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp)
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(khataColors.headerSurface)
                     )
 
                     Surface(

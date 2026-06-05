@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import dev.ajithgoveas.khatape.ui.components.PillTextField
 
 @Composable
@@ -58,6 +59,7 @@ fun LoginScreen(
     onNavigateToHome: () -> Unit,
 ) {
     val context = LocalContext.current
+    val khataColors = LocalKhataColors.current
 
     // Entrance Animation Sequence
     val visibleState = remember {
@@ -87,7 +89,7 @@ fun LoginScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(khataColors.headerSurface)
                         .statusBarsPadding()
                         .padding(horizontal = 32.dp)
                         .padding(top = 64.dp, bottom = 24.dp)
@@ -109,14 +111,14 @@ fun LoginScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .background(
-                                            color = MaterialTheme.colorScheme.onBackground,
+                                            color = khataColors.onHeaderSurface,
                                             shape = RoundedCornerShape(12.dp)
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "K",
-                                        color = MaterialTheme.colorScheme.background,
+                                        color = khataColors.headerSurface,
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontWeight = FontWeight.Black,
                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
@@ -129,7 +131,7 @@ fun LoginScreen(
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 1.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = khataColors.onHeaderSurface
                                 )
                             }
                         }
@@ -148,7 +150,7 @@ fun LoginScreen(
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = (-1.5).sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = khataColors.onHeaderSurface
                                 )
 
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -156,7 +158,7 @@ fun LoginScreen(
                                 Text(
                                     text = "Sign in to manage your balances and splits effortlessly.",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                                    color = khataColors.onHeaderSurface.copy(alpha = 0.7f),
                                     lineHeight = 26.sp
                                 )
                             }
@@ -177,7 +179,7 @@ fun LoginScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp)
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(khataColors.headerSurface)
                     )
 
                     Surface(

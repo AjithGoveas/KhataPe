@@ -6,39 +6,131 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// --- LIGHT SCHEME: Crisp Black Ink on Pure White Paper Canvas ---
+// --- LIGHT SCHEME: Electric Indigo + Crisp Monochrome on Warm Floral Paper ---
 private val LightColorScheme = lightColorScheme(
-    primary = PureBlack,                    // CTA action buttons are solid ink black
-    onPrimary = PureWhite,                  // Text inside buttons is crisp pure white
-    secondary = ModernPurpleAccent,         // Interactive highlight indicators
-    background = PureBlack,                 // Main full screen backdrop is absolute solid black
-    onBackground = PureWhite,               // Luminous high contrast white text fields
-    surface = PureWhite,                    // Floating layers adapt cleanly
-    onSurface = PureBlack,
-    surfaceVariant = NeutralCardLight,      // Segmented control fills & list cards get light slate-gray depth
-    onSurfaceVariant = TextMutedLight,      // Soft zinc gray typography for metadata/timestamps
+    primary = ElectricIndigo,
+    onPrimary = PureWhite,
+    primaryContainer = IndigoContainer,
+    onPrimaryContainer = OnIndigoContainer,
+    secondary = AshGray,
+    onSecondary = PureWhite,
+    secondaryContainer = SnowWhite,
+    onSecondaryContainer = KhataBlack,
+    tertiary = IncomeGreen,
+    onTertiary = PureWhite,
+    tertiaryContainer = IncomeGreenContainer,
+    onTertiaryContainer = IncomeGreen,
     error = ExpenseRed,
-    outline = BorderDark                    // Low contrast dark border split grids
+    onError = PureWhite,
+    errorContainer = ExpenseRedContainer,
+    onErrorContainer = ExpenseRed,
+    background = FloralWhite,
+    onBackground = KhataBlack,
+    surface = PureWhite,
+    onSurface = KhataBlack,
+    surfaceVariant = CloudGray,
+    onSurfaceVariant = AshGray,
+    surfaceTint = ElectricIndigo,
+    inverseSurface = CharcoalBlack,
+    inverseOnSurface = PureWhite,
+    inversePrimary = IndigoLight,
+    outline = SilverMist,
+    outlineVariant = CloudGray,
+    surfaceContainerLowest = PureWhite,
+    surfaceContainerLow = SnowWhite,
+    surfaceContainer = SnowWhite,
+    surfaceContainerHigh = CloudGray,
+    surfaceContainerHighest = SilverMist,
+    scrim = KhataBlack
 )
 
-// --- DARK SCHEME: Luminous White Elements on Deep Dark Velvet Canvas ---
+// --- DARK SCHEME: Indigo Light + Absolute Monochrome Velvet Canvas ---
 private val DarkColorScheme = darkColorScheme(
-    primary = PureWhite,                    // CTA buttons switch instantly to crisp white
-    onPrimary = PureBlack,                  // Button text punches through as pure black
-    secondary = ModernPurpleAccent,         // Interactive highlight indicators
-    background = PureWhite,                 // Main layout canvas is clean pure white
-    onBackground = PureBlack,               // Highest readability for main headers/amounts
-    surface = NeutralDarkBg,                // Inset sheets and base blocks sit on deep charcoal
+    primary = IndigoLight,
+    onPrimary = KhataBlack,
+    primaryContainer = IndigoContainerDark,
+    onPrimaryContainer = OnIndigoContainerDark,
+    secondary = DoveGray,
+    onSecondary = KhataBlack,
+    secondaryContainer = CharcoalBlack,
+    onSecondaryContainer = PureWhite,
+    tertiary = IncomeGreenBright,
+    onTertiary = KhataBlack,
+    tertiaryContainer = IncomeGreenContainerDark,
+    onTertiaryContainer = IncomeGreenBright,
+    error = ExpenseRedBright,
+    onError = KhataBlack,
+    errorContainer = ExpenseRedContainerDark,
+    onErrorContainer = ExpenseRedBright,
+    background = KhataBlack,
+    onBackground = PureWhite,
+    surface = CarbonBlack,
     onSurface = PureWhite,
-    surfaceVariant = NeutralCardDark,       // Subtle matte card blocks break layout monotony
-    onSurfaceVariant = TextMutedDark,       // Zinc gray sub-labels
-    error = ExpenseRed,
-    outline = BorderLight                   // Structural grid lines and card borders
+    surfaceVariant = CharcoalBlack,
+    onSurfaceVariant = DoveGray,
+    surfaceTint = IndigoLight,
+    inverseSurface = PureWhite,
+    inverseOnSurface = KhataBlack,
+    inversePrimary = ElectricIndigo,
+    outline = SlateGray,
+    outlineVariant = OnyxGray,
+    surfaceContainerLowest = KhataBlack,
+    surfaceContainerLow = CarbonBlack,
+    surfaceContainer = CharcoalBlack,
+    surfaceContainerHigh = OnyxGray,
+    surfaceContainerHighest = SlateGray,
+    scrim = KhataBlack
 )
+
+// --- CUSTOM SEMANTIC COLOR ARCHITECTURE ---
+data class KhataSemanticColors(
+    val income: Color,
+    val incomeContainer: Color,
+    val onIncomeContainer: Color,
+    val expense: Color,
+    val expenseContainer: Color,
+    val onExpenseContainer: Color,
+    val warning: Color,
+    val info: Color,
+    val headerSurface: Color,
+    val onHeaderSurface: Color
+)
+
+val LightSemanticColors = KhataSemanticColors(
+    income = IncomeGreen,
+    incomeContainer = IncomeGreenContainer,
+    onIncomeContainer = IncomeGreen,
+    expense = ExpenseRed,
+    expenseContainer = ExpenseRedContainer,
+    onExpenseContainer = ExpenseRed,
+    warning = WarningAmber,
+    info = InfoBlue,
+    headerSurface = KhataBlack,
+    onHeaderSurface = PureWhite
+)
+
+val DarkSemanticColors = KhataSemanticColors(
+    income = IncomeGreenBright,
+    incomeContainer = IncomeGreenContainerDark,
+    onIncomeContainer = IncomeGreenBright,
+    expense = ExpenseRedBright,
+    expenseContainer = ExpenseRedContainerDark,
+    onExpenseContainer = ExpenseRedBright,
+    warning = WarningAmber,
+    info = InfoBlue,
+    headerSurface = PureWhite,
+    onHeaderSurface = KhataBlack
+)
+
+val LocalKhataColors = staticCompositionLocalOf { LightSemanticColors }
 
 @Composable
 fun KhataPeTheme(
@@ -46,23 +138,28 @@ fun KhataPeTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val semanticColors = if (darkTheme) DarkSemanticColors else LightSemanticColors
     val view = LocalView.current
 
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-
             val controller = WindowCompat.getInsetsController(window, view)
 
-            // Handles system clock/battery color flipping cleanly against screen background
+            // Status bars and navigation bars follow the inversion design spec
             controller.isAppearanceLightStatusBars = darkTheme
-            controller.isAppearanceLightNavigationBars = darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalKhataColors provides semanticColors
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = KhataShapes,
+            content = content
+        )
+    }
 }

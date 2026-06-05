@@ -71,8 +71,7 @@ import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.ErrorState
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.navigation.Route
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
@@ -89,6 +88,7 @@ fun ViewExpenseScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
     var showSuccessOverlay by remember { mutableStateOf(false) }
+    val khataColors = LocalKhataColors.current
 
     LaunchedEffect(expenseId) {
         viewModel.onEvent(ViewExpenseEvent.LoadExpense(expenseId))
@@ -185,8 +185,8 @@ fun ViewExpenseScreen(
                                         .fillMaxWidth()
                                         .height(52.dp),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = IncomeGreen.copy(alpha = 0.1f),
-                                    border = BorderStroke(1.dp, IncomeGreen.copy(alpha = 0.2f))
+                                    color = khataColors.income.copy(alpha = 0.1f),
+                                    border = BorderStroke(1.dp, khataColors.income.copy(alpha = 0.2f))
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxSize(),
@@ -196,7 +196,7 @@ fun ViewExpenseScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
                                             contentDescription = null,
-                                            tint = IncomeGreen,
+                                            tint = khataColors.income,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -204,7 +204,7 @@ fun ViewExpenseScreen(
                                             text = "TRANSACTION CLEARED",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Black,
-                                            color = IncomeGreen,
+                                            color = khataColors.income,
                                             letterSpacing = 0.5.sp
                                         )
                                     }
@@ -217,7 +217,10 @@ fun ViewExpenseScreen(
         }
     ) { innerPadding ->
         when {
-            uiState.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
+            uiState.isLoading -> LoadingState(
+                modifier = Modifier.fillMaxSize(),
+                type = dev.ajithgoveas.khatape.ui.components.SkeletonType.VIEW_EXPENSE
+            )
             uiState.isError || uiState.transaction == null -> ErrorState(
                 errorText = uiState.errorMessage ?: "Entry not found.",
                 modifier = Modifier.fillMaxSize()
@@ -227,7 +230,7 @@ fun ViewExpenseScreen(
                 val txn = uiState.transaction!!
                 val friend = uiState.friend
                 val isCredit = txn.direction == TransactionDirection.CREDIT
-                val accentColor = if (isCredit) IncomeGreen else ExpenseRed
+                val accentColor = if (isCredit) khataColors.income else khataColors.expense
 
                 // --- Parsing tags out of description ---
                 var categoryName = "General"
@@ -283,7 +286,7 @@ fun ViewExpenseScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(khataColors.headerSurface)
                             .padding(top = innerPadding.calculateTopPadding() + 8.dp)
                     ) {
                         // ── Top Navigation Row ──
@@ -298,14 +301,14 @@ fun ViewExpenseScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                     .clickable { navController.popBackStack() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronLeft,
                                     contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    tint = khataColors.onHeaderSurface,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -315,14 +318,14 @@ fun ViewExpenseScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                         .clickable { viewModel.onEvent(ViewExpenseEvent.EditClicked) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
                                         contentDescription = "Edit",
-                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        tint = khataColors.onHeaderSurface,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -330,14 +333,14 @@ fun ViewExpenseScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(ExpenseRed.copy(alpha = 0.15f))
+                                        .background(khataColors.expense.copy(alpha = 0.15f))
                                         .clickable { viewModel.onEvent(ViewExpenseEvent.DeleteClicked) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
                                         contentDescription = "Delete",
-                                        tint = ExpenseRed,
+                                        tint = khataColors.expense,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -392,7 +395,7 @@ fun ViewExpenseScreen(
                                     if (txn.isSettled) {
                                         Surface(
                                             shape = RoundedCornerShape(50.dp),
-                                            color = IncomeGreen.copy(alpha = 0.15f)
+                                            color = khataColors.income.copy(alpha = 0.15f)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(
@@ -405,14 +408,14 @@ fun ViewExpenseScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.CheckCircle,
                                                     contentDescription = null,
-                                                    tint = IncomeGreen,
+                                                    tint = khataColors.income,
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                                 Text(
                                                     text = "CLEARED",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Black,
-                                                    color = IncomeGreen,
+                                                    color = khataColors.income,
                                                     letterSpacing = 0.8.sp
                                                 )
                                             }
@@ -430,7 +433,7 @@ fun ViewExpenseScreen(
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = (-2.5).sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onBackground,
+                                    color = khataColors.onHeaderSurface,
                                     modifier = Modifier.padding(horizontal = 24.dp)
                                 )
 
@@ -451,7 +454,7 @@ fun ViewExpenseScreen(
                                             .size(24.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                MaterialTheme.colorScheme.onBackground.copy(
+                                                khataColors.onHeaderSurface.copy(
                                                     alpha = 0.15f
                                                 )
                                             ),
@@ -464,24 +467,24 @@ fun ViewExpenseScreen(
                                                 fontSize = 11.sp
                                             ),
                                             fontWeight = FontWeight.Black,
-                                            color = MaterialTheme.colorScheme.onBackground
+                                            color = khataColors.onHeaderSurface
                                         )
                                     }
                                     Text(
                                         text = "With ${friend?.name ?: "Unknown friend"}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.7f)
                                     )
                                     Text(
                                         text = "·",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.4f)
                                     )
                                     Text(
                                         text = shortDate,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.7f)
                                     )
                                 }
                             }
@@ -496,7 +499,7 @@ fun ViewExpenseScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(khataColors.headerSurface)
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),

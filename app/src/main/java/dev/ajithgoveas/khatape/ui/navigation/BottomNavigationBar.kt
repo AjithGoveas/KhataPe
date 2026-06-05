@@ -59,6 +59,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
+import dev.ajithgoveas.khatape.ui.components.DynamicSearchBar
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
@@ -99,7 +100,7 @@ fun BottomNavigationBar(navController: NavController) {
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
-            .padding(24.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
@@ -108,10 +109,9 @@ fun BottomNavigationBar(navController: NavController) {
                 .height(72.dp),
             shape = RoundedCornerShape(36.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 16.dp,
             border = BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                MaterialTheme.colorScheme.outlineVariant
             )
         ) {
             Row(
@@ -154,7 +154,7 @@ fun BottomNavigationBar(navController: NavController) {
                 // Central Floating Action Button
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable {
@@ -166,7 +166,7 @@ fun BottomNavigationBar(navController: NavController) {
                         imageVector = Icons.Default.Add,
                         contentDescription = "Add options",
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
@@ -334,7 +334,7 @@ fun BottomNavigationBar(navController: NavController) {
 
     if (showSelectFriendSheet) {
         val processedFriends = remember(friends, friendSearchQuery) {
-            friends.filter { it.name.contains(friendSearchQuery, ignoreCase = true) }
+            friends.filter { friend -> friend.name.contains(friendSearchQuery, ignoreCase = true) }
         }
 
         ModalBottomSheet(
@@ -360,26 +360,12 @@ fun BottomNavigationBar(navController: NavController) {
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
+                DynamicSearchBar(
                     value = friendSearchQuery,
                     onValueChange = { friendSearchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search contact...") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search"
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedBorderColor = Color.Transparent
-                    )
+                    placeholder = "Search contact...",
+                    isDarkHeader = false,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -447,9 +433,6 @@ private fun RowScope.NavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val color =
-        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-
     Column(
         modifier = Modifier
             .weight(1f)
@@ -461,18 +444,29 @@ private fun RowScope.NavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = color,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(
+                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                    else Color.Transparent
+                )
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = color,
-            fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isSelected) FontWeight.Black else Modifier.run { FontWeight.SemiBold }
         )
     }
 }

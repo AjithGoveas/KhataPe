@@ -78,8 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -124,6 +123,7 @@ fun ExpenseForm(
     var showDatePicker by remember { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
+    val khataColors = LocalKhataColors.current
 
     // Sequential Entrance Animations
     val visibleState = remember {
@@ -131,7 +131,7 @@ fun ExpenseForm(
     }
 
     val accentColor by animateColorAsState(
-        targetValue = if (isYouPaid) IncomeGreen else ExpenseRed,
+        targetValue = if (isYouPaid) khataColors.income else khataColors.expense,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "accentColor"
     )
@@ -186,7 +186,7 @@ fun ExpenseForm(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = khataColors.headerSurface,
         topBar = {
             Column(
                 modifier = Modifier
@@ -202,14 +202,14 @@ fun ExpenseForm(
                     Surface(
                         modifier = Modifier.size(44.dp),
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
+                        color = khataColors.onHeaderSurface.copy(alpha = 0.12f),
                         onClick = { onClose() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Rounded.ChevronLeft,
                                 contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground,
+                                tint = khataColors.onHeaderSurface,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -219,14 +219,14 @@ fun ExpenseForm(
                         Surface(
                             modifier = Modifier.size(44.dp),
                             shape = CircleShape,
-                            color = ExpenseRed.copy(alpha = 0.1f),
+                            color = khataColors.expense.copy(alpha = 0.1f),
                             onClick = { onDelete() }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
                                     contentDescription = "Delete",
-                                    tint = ExpenseRed,
+                                    tint = khataColors.expense,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -258,13 +258,13 @@ fun ExpenseForm(
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-1).sp
                             ),
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = khataColors.onHeaderSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (isEditMode) "Update transaction details." else "Record a new transaction manually.",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            color = khataColors.onHeaderSurface.copy(alpha = 0.6f)
                         )
                     }
                 }
@@ -275,9 +275,9 @@ fun ExpenseForm(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(
                     modifier = Modifier
@@ -492,7 +492,7 @@ fun ExpenseForm(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = CircleShape,
                             enabled = !isLoading && amountStr.isNotEmpty(),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 4.dp)
                         ) {
@@ -549,9 +549,7 @@ private fun CircularTagItem(
         label = "iconAnim"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outline.copy(
-            alpha = 0.3f
-        ),
+        targetValue = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "borderAnim"
     )
@@ -590,3 +588,4 @@ private fun CircularTagItem(
         )
     }
 }
+

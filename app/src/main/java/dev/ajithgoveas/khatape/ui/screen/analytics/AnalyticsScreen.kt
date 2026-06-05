@@ -16,15 +16,14 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +52,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Fastfood
 import androidx.compose.material.icons.rounded.LocalPlay
@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -72,10 +73,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +90,7 @@ import androidx.navigation.NavController
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
+import dev.ajithgoveas.khatape.ui.components.DynamicSearchBar
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.BarChart
 import dev.ajithgoveas.khatape.ui.components.charts.barChart.model.BarParameters
@@ -96,8 +98,7 @@ import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendP
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.PieChart
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import org.koin.androidx.compose.koinViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -115,6 +116,10 @@ fun AnalyticsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val khataColors = LocalKhataColors.current
+
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchActive by remember { mutableStateOf(false) }
 
     // Sequential Entrance Animation Control
     val visibleState = remember {
@@ -200,7 +205,10 @@ fun AnalyticsScreen(
     ) { innerPadding ->
         Crossfade(targetState = uiState.isLoading, label = "LoadingFade") { isLoading ->
             if (isLoading) {
-                LoadingState(modifier = Modifier.fillMaxSize())
+                LoadingState(
+                    modifier = Modifier.fillMaxSize(),
+                    type = dev.ajithgoveas.khatape.ui.components.SkeletonType.ANALYTICS
+                )
             } else {
                 AnalyticsContent(
                     uiState = uiState,
@@ -208,7 +216,14 @@ fun AnalyticsScreen(
                     navController = navController,
                     onTimeframeChange = { viewModel.onEvent(AnalyticsEvent.SetTimeframe(it)) },
                     onExportClick = { viewModel.onEvent(AnalyticsEvent.ExportStatementClicked) },
-                    innerPadding = innerPadding
+                    innerPadding = innerPadding,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    isSearchActive = isSearchActive,
+                    onToggleSearch = {
+                        isSearchActive = it
+                        if (!it) searchQuery = ""
+                    }
                 )
             }
         }
@@ -618,8 +633,13 @@ private fun AnalyticsContent(
     navController: NavController,
     onTimeframeChange: (Int) -> Unit,
     onExportClick: () -> Unit,
-    innerPadding: PaddingValues
+    innerPadding: PaddingValues,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    isSearchActive: Boolean,
+    onToggleSearch: (Boolean) -> Unit
 ) {
+    val khataColors = LocalKhataColors.current
     val timeframeLabels = listOf("Week", "Month", "6 Months", "Year")
     val selectedLabel = timeframeLabels[uiState.selectedTimeframe]
 
@@ -627,10 +647,15 @@ private fun AnalyticsContent(
     var isShowingDebts by remember { mutableStateOf(true) }
     var isShowingCategories by remember { mutableStateOf(true) }
 
-    val listData = if (isShowingCategories) {
+    val rawListData = if (isShowingCategories) {
         if (isShowingDebts) uiState.payableCategories else uiState.receivableCategories
     } else {
         if (isShowingDebts) uiState.payableDistribution else uiState.receivableDistribution
+    }
+
+    val filteredListData = remember(rawListData, searchQuery) {
+        if (searchQuery.isBlank()) rawListData
+        else rawListData.filter { it.partName.contains(searchQuery, ignoreCase = true) }
     }
 
     LazyColumn(
@@ -647,8 +672,8 @@ private fun AnalyticsContent(
                     .background(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                MaterialTheme.colorScheme.background,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.95f)
+                                khataColors.headerSurface,
+                                khataColors.headerSurface.copy(alpha = 0.95f)
                             )
                         )
                     )
@@ -656,42 +681,83 @@ private fun AnalyticsContent(
                     .padding(top = 24.dp, bottom = 48.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 24.dp)
+                            .height(56.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Surface(
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
-                            onClick = { navController.popBackStack() }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.ChevronLeft,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
+                        AnimatedContent(
+                            targetState = isSearchActive,
+                            transitionSpec = {
+                                fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                            },
+                            label = "HeaderSearchAnim"
+                        ) { active ->
+                            if (active) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = { onToggleSearch(false) },
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "Close Search",
+                                            tint = khataColors.onHeaderSurface
+                                        )
+                                    }
+                                    DynamicSearchBar(
+                                        value = searchQuery,
+                                        onValueChange = onSearchQueryChange,
+                                        placeholder = if (isShowingCategories) "Search categories..." else "Search friends...",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = CircleShape,
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.12f),
+                                        onClick = { navController.popBackStack() }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Rounded.ChevronLeft,
+                                                contentDescription = "Back",
+                                                tint = khataColors.onHeaderSurface,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
 
-                        Surface(
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
-                            onClick = { /* Search */ }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = "Search",
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                    Surface(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = CircleShape,
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.12f),
+                                        onClick = { onToggleSearch(true) }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Rounded.Search,
+                                                contentDescription = "Search",
+                                                tint = khataColors.onHeaderSurface,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -714,20 +780,20 @@ private fun AnalyticsContent(
                                     text = "Analytics",
                                     style = MaterialTheme.typography.displayMedium,
                                     fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onBackground,
+                                    color = khataColors.onHeaderSurface,
                                     letterSpacing = (-1).sp
                                 )
                                 Text(
                                     text = "Smart flow insights",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                    color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(
                                 text = "Export",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary,
+                                color = khataColors.onHeaderSurface,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier
                                     .padding(bottom = 6.dp)
@@ -753,7 +819,7 @@ private fun AnalyticsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(100.dp)
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(khataColors.headerSurface)
                 )
 
                 Surface(
@@ -843,14 +909,14 @@ private fun AnalyticsContent(
                                         Icon(
                                             Icons.AutoMirrored.Rounded.TrendingUp,
                                             contentDescription = null,
-                                            tint = IncomeGreen,
+                                            tint = khataColors.income,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = "${savingsRate.toInt()}% cash retention rate",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = IncomeGreen,
+                                            color = khataColors.income,
                                             fontWeight = FontWeight.Black
                                         )
                                     }
@@ -918,12 +984,12 @@ private fun AnalyticsContent(
                                             BarParameters(
                                                 dataName = "To Get",
                                                 data = List(listSize) { 0.0 },
-                                                barColor = IncomeGreen
+                                                barColor = khataColors.income
                                             ),
                                             BarParameters(
                                                 dataName = "To Give",
                                                 data = List(listSize) { 0.0 },
-                                                barColor = ExpenseRed
+                                                barColor = khataColors.expense
                                             )
                                         )
                                     }
@@ -995,21 +1061,24 @@ private fun AnalyticsContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isShowingCategories) "Category Allocation" else "Ledger Balance Allocation",
+                                text = if (isSearchActive) "Search Results" else (if (isShowingCategories) "Category Allocation" else "Ledger Balance Allocation"),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                letterSpacing = (-0.5).sp
+                                letterSpacing = (-0.5).sp,
+                                modifier = Modifier.weight(1f)
                             )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "See All",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { /* See All */ }
-                                    .padding(8.dp)
-                            )
+                            if (!isSearchActive) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = "See All",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { /* See All */ }
+                                        .padding(8.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(24.dp))
                     }
@@ -1017,17 +1086,17 @@ private fun AnalyticsContent(
             }
         }
 
-        if (listData.isEmpty()) {
+        if (filteredListData.isEmpty()) {
             item {
                 Text(
-                    text = "No allocations recorded for this range.",
+                    text = if (isSearchActive) "No results match your search." else "No allocations recorded for this range.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)
                 )
             }
         } else {
-            items(listData, key = { it.partName }) { data ->
+            items(filteredListData, key = { it.partName }) { data ->
                 if (isShowingCategories) {
                     SpentByCategoryItem(
                         categoryName = data.partName,
@@ -1094,7 +1163,10 @@ private fun InsightCard(text: String) {
 fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdate: (Int) -> Unit) {
     val alignmentBias by animateFloatAsState(
         targetValue = -1f + (2f / (options.size - 1).coerceAtLeast(1)) * selectedIndex,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "timeframe_alignment"
     )
 
@@ -1155,9 +1227,10 @@ fun TimeframeSegmentedControl(selectedIndex: Int, options: List<String>, onUpdat
 
 @Composable
 private fun BudgetProgressCard(totalExpense: Double, budgetLimit: Double) {
+    val khataColors = LocalKhataColors.current
     val progress = (totalExpense / budgetLimit).toFloat().coerceIn(0f, 1f)
     val isOverBudget = totalExpense > budgetLimit
-    val progressColor = if (isOverBudget) ExpenseRed else IncomeGreen
+    val progressColor = if (isOverBudget) khataColors.expense else khataColors.income
 
     Surface(
         modifier = Modifier
@@ -1311,7 +1384,10 @@ private fun SegmentedControlSmall(
 ) {
     val alignmentBias by animateFloatAsState(
         targetValue = if (selectedIndex == 0) -1f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "pill_alignment"
     )
 
@@ -1452,7 +1528,8 @@ private fun SpentByFriendItem(
     isCredit: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val accentColor = if (isCredit) IncomeGreen else ExpenseRed
+    val khataColors = LocalKhataColors.current
+    val accentColor = if (isCredit) khataColors.income else khataColors.expense
 
     Surface(
         color = MaterialTheme.colorScheme.surface,

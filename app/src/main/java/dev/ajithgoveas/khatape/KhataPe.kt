@@ -1,11 +1,19 @@
 package dev.ajithgoveas.khatape
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,17 +23,16 @@ import androidx.navigation.toRoute
 import dev.ajithgoveas.khatape.ui.navigation.Route
 import dev.ajithgoveas.khatape.ui.screen.addExpense.AddExpenseScreen
 import dev.ajithgoveas.khatape.ui.screen.analytics.AnalyticsScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.AuthViewModel
+import dev.ajithgoveas.khatape.ui.screen.auth.LoginScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.OnboardingScreen
+import dev.ajithgoveas.khatape.ui.screen.auth.SignUpScreen
 import dev.ajithgoveas.khatape.ui.screen.dashboard.DashboardScreen
 import dev.ajithgoveas.khatape.ui.screen.editExpense.EditExpenseScreen
 import dev.ajithgoveas.khatape.ui.screen.friendDetail.FriendDetailScreen
 import dev.ajithgoveas.khatape.ui.screen.friends.FriendsScreen
 import dev.ajithgoveas.khatape.ui.screen.settings.SettingsScreen
 import dev.ajithgoveas.khatape.ui.screen.viewExpense.ViewExpenseScreen
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.ajithgoveas.khatape.ui.screen.auth.OnboardingScreen
-import dev.ajithgoveas.khatape.ui.screen.auth.SignUpScreen
-import dev.ajithgoveas.khatape.ui.screen.auth.LoginScreen
-import dev.ajithgoveas.khatape.ui.screen.auth.AuthViewModel
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -39,9 +46,11 @@ fun KhataPe(
 ) {
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
-            // Check if we are on an auth screen before navigating to avoid loop
             val currentRoute = navController.currentDestination?.route
-            if (currentRoute == null || currentRoute.contains("auth") || currentRoute.contains("onboarding") || currentRoute.contains("login") || currentRoute.contains("signup")) {
+            if (currentRoute == null || currentRoute.contains("auth") || currentRoute.contains("onboarding") || currentRoute.contains(
+                    "login"
+                ) || currentRoute.contains("signup")
+            ) {
                 navController.navigate(Route.DashboardGraph) {
                     popUpTo(0) { inclusive = true }
                 }
@@ -53,11 +62,34 @@ fun KhataPe(
         }
     }
 
+    // --- Premium Cross-Page Animation Specs ---
+    val animDuration = 350
+    val slideTween = tween<IntOffset>(durationMillis = animDuration)
+    val fadeTween = tween<Float>(durationMillis = animDuration)
+
     NavHost(
         navController = navController,
         startDestination = if (isLoggedIn) Route.DashboardGraph else Route.AuthGraph,
-        enterTransition = { fadeIn(animationSpec = tween(400)) },
-        exitTransition = { fadeOut(animationSpec = tween(400)) }
+        enterTransition = {
+            slideInHorizontally(initialOffsetX = { it / 3 }, animationSpec = slideTween) + fadeIn(
+                fadeTween
+            )
+        },
+        exitTransition = {
+            slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = slideTween) + fadeOut(
+                fadeTween
+            )
+        },
+        popEnterTransition = {
+            slideInHorizontally(initialOffsetX = { -it / 3 }, animationSpec = slideTween) + fadeIn(
+                fadeTween
+            )
+        },
+        popExitTransition = {
+            slideOutHorizontally(targetOffsetX = { it / 3 }, animationSpec = slideTween) + fadeOut(
+                fadeTween
+            )
+        }
     ) {
         // Auth Graph
         navigation<Route.AuthGraph>(
@@ -116,6 +148,15 @@ fun KhataPe(
                     navController = navController,
                     onCustomerClick = { friendId ->
                         navController.navigate(Route.FriendDetail(friendId))
+                    },
+                    onRecentsClick = {
+                        navController.navigate(Route.FriendsGraph) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }

@@ -2,12 +2,12 @@ package dev.ajithgoveas.khatape.ui.screen.settings
 
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +41,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SettingsSystemDaydream
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -80,11 +77,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import dev.ajithgoveas.khatape.domain.repository.AuthState
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -96,29 +94,16 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackBarHostState = remember { SnackbarHostState() }
+
     val currentTheme by viewModel.themeState.collectAsStateWithLifecycle()
     val budgetLimit by viewModel.budgetLimit.collectAsStateWithLifecycle()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
-    val snackBarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val appVersion = remember(context) {
-        try {
-            val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    context.packageName,
-                    android.content.pm.PackageManager.PackageInfoFlags.of(0L)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            }
-            packageInfo.versionName ?: "Unknown"
-        } catch (e: Exception) {
-            "Unknown"
-        }
-    }
+
+    val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
@@ -129,11 +114,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted ->
             viewModel.onEvent(SettingsEvent.NotificationPermissionResult(granted))
-            if (!granted) {
-                scope.launch {
-                    snackBarHostState.showSnackbar("Notifications restricted. Check system settings.")
-                }
-            }
+            if (!granted) scope.launch { snackBarHostState.showSnackbar("Notifications restricted in system.") }
         }
     )
 
@@ -152,265 +133,218 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         bottomBar = { BottomNavigationBar(navController) },
         snackbarHost = { SnackbarHost(snackBarHostState) }
-    ) { scaffoldPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Immersive Dark Background Anchored to Top
-            Box(
+    ) { innerPadding ->
+        SettingsContent(
+            userProfile = userProfile,
+            currentTheme = currentTheme,
+            budgetLimit = budgetLimit,
+            notificationsEnabled = notificationsEnabled,
+            appVersion = getAppVersion(context),
+            visibleState = visibleState,
+            innerPadding = innerPadding,
+            onThemeClick = { showThemeDialog = true },
+            onBudgetClick = { showBudgetDialog = true },
+            onNotificationToggle = { enabled ->
+                handleNotificationToggle(
+                    context,
+                    enabled,
+                    viewModel
+                )
+            },
+            onBackupClick = { scope.launch { snackBarHostState.showSnackbar("Backup feature coming soon!") } },
+            onClearDataClick = { showClearDataDialog = true },
+            onLogoutClick = { viewModel.logout() }
+        )
+    }
+
+    // --- Dialogs ---
+    if (showThemeDialog) ThemeSelectionDialog(
+        currentTheme,
+        { viewModel.setTheme(it) },
+        { showThemeDialog = false })
+    if (showBudgetDialog) BudgetLimitBottomSheet(
+        budgetLimit,
+        { viewModel.updateBudgetLimit(it) },
+        { showBudgetDialog = false })
+    if (showClearDataDialog) ClearDataConfirmationDialog({
+        viewModel.clearAllData {
+            if (it) scope.launch {
+                snackBarHostState.showSnackbar(
+                    "Data cleared."
+                )
+            }
+        }; showClearDataDialog = false
+    }, { showClearDataDialog = false })
+    if (showNotificationRationale) NotificationRationaleDialog({
+        showNotificationRationale =
+            false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permissionLauncher.launch(
+        android.Manifest.permission.POST_NOTIFICATIONS
+    )
+    }, { showNotificationRationale = false })
+}
+
+@Composable
+private fun SettingsContent(
+    userProfile: AuthState.Authenticated?,
+    currentTheme: AppTheme,
+    budgetLimit: Double,
+    notificationsEnabled: Boolean,
+    appVersion: String,
+    visibleState: MutableTransitionState<Boolean>,
+    innerPadding: PaddingValues,
+    onThemeClick: () -> Unit,
+    onBudgetClick: () -> Unit,
+    onNotificationToggle: (Boolean) -> Unit,
+    onBackupClick: () -> Unit,
+    onClearDataClick: () -> Unit,
+    onLogoutClick: () -> Unit
+) {
+    val khataColors = LocalKhataColors.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 40.dp)
+    ) {
+        item {
+            SettingsHeader(innerPadding)
+        }
+
+        item {
+            Box(modifier = Modifier
+                .fillMaxWidth()
+                .background(khataColors.headerSurface)) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 80.dp),
+                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Spacer(modifier = Modifier.height(110.dp))
+                }
+
+                ProfileCard(
+                    name = userProfile?.name ?: "User Account",
+                    email = userProfile?.email ?: "khatape@offline.dev",
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 32.dp)
+                )
+            }
+        }
+
+        item {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.35f)
-                    .background(MaterialTheme.colorScheme.background)
-            )
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = scaffoldPadding.calculateTopPadding(),
-                    bottom = scaffoldPadding.calculateBottomPadding() + 40.dp
-                )
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 24.dp)
             ) {
-                // --- 1. DARK HEADER ---
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 40.dp, start = 24.dp, end = 24.dp, bottom = 16.dp)
-                    ) {
-                        Text(
-                            text = "Settings",
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Manage your preferences & data",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                        )
-                    }
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SettingsGroup(title = "PREFERENCES") {
+                    SettingsRow(
+                        Icons.Rounded.Palette,
+                        "App Theme",
+                        "Customize your look",
+                        currentTheme.name.lowercase().capitalizeWord(),
+                        onThemeClick
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    SettingsRow(
+                        Icons.Rounded.AccountBalanceWallet,
+                        "Monthly Budget",
+                        "Track spend limits",
+                        "₹${"%,.0f".format(budgetLimit)}",
+                        onBudgetClick
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    NotificationToggleRow(notificationsEnabled, onNotificationToggle)
                 }
 
-                // --- 2. THE OVERLAPPING BRIDGE ---
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(120.dp)
-                                .background(MaterialTheme.colorScheme.background)
-                        )
+                Spacer(modifier = Modifier.height(32.dp))
 
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 80.dp),
-                            shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Spacer(modifier = Modifier.height(108.dp))
-                        }
-
-                        // Profile Card overlapping the boundary
-                        ProfileCard(
-                            name = userProfile?.name ?: "User Name",
-                            email = userProfile?.email ?: "Developer Edition",
-                            modifier = Modifier
-                                .padding(horizontal = 24.dp)
-                                .padding(top = 32.dp)
-                        )
-                    }
+                SettingsGroup(title = "DATA & PRIVACY") {
+                    SettingsRow(
+                        Icons.Rounded.CloudUpload,
+                        "Cloud Backup",
+                        "Secure your records",
+                        onClick = onBackupClick
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    SettingsRow(
+                        Icons.Rounded.DeleteForever,
+                        "Wipe Data",
+                        "Clear all transactions",
+                        isDestructive = true,
+                        onClick = onClearDataClick
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    SettingsRow(
+                        Icons.AutoMirrored.Rounded.Logout,
+                        "Logout",
+                        "Sign out safely",
+                        onClick = onLogoutClick
+                    )
                 }
 
-                // --- 3. WHITE CONTENT SURFACE ---
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(horizontal = 24.dp)
-                    ) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(32.dp))
 
-                        SettingsGroup(title = "PREFERENCES") {
-                            SettingsRow(
-                                icon = Icons.Rounded.Palette,
-                                title = "App Theme",
-                                subtitle = "Select your preferred aesthetic",
-                                currentValue = currentTheme.name.lowercase()
-                                    .replaceFirstChar { it.uppercase() },
-                                onClick = { showThemeDialog = true }
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = 0.5f
-                                )
-                            )
-                            SettingsRow(
-                                icon = Icons.Rounded.AccountBalanceWallet,
-                                title = "Monthly Budget",
-                                subtitle = "Track spending against a limit",
-                                currentValue = "₹${"%,.0f".format(budgetLimit)}",
-                                onClick = { showBudgetDialog = true }
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = 0.5f
-                                )
-                            )
-                            NotificationToggleRow(
-                                enabled = notificationsEnabled,
-                                onToggle = { enabled ->
-                                    if (enabled) {
-                                        if (hasNotificationPermission(context)) {
-                                            viewModel.onEvent(SettingsEvent.ToggleNotifications(true))
-                                        } else {
-                                            viewModel.onEvent(
-                                                SettingsEvent.RequestNotificationPermission(
-                                                    canShowRationale = shouldShowNotificationRationale(
-                                                        context
-                                                    )
-                                                )
-                                            )
-                                        }
-                                    } else {
-                                        viewModel.onEvent(SettingsEvent.ToggleNotifications(false))
-                                    }
-                                }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
-
-                        SettingsGroup(title = "DATA & PRIVACY") {
-                            SettingsRow(
-                                icon = Icons.Rounded.CloudUpload,
-                                title = "Backup Data",
-                                subtitle = "Save a secure copy of your records",
-                                onClick = { scope.launch { snackBarHostState.showSnackbar("Backup feature coming soon!") } }
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = 0.5f
-                                )
-                            )
-                            SettingsRow(
-                                icon = Icons.Rounded.DeleteForever,
-                                title = "Clear All Data",
-                                subtitle = "Permanently wipe ledger history",
-                                isDestructive = true,
-                                onClick = { showClearDataDialog = true }
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = 0.5f
-                                )
-                            )
-                            SettingsRow(
-                                icon = Icons.AutoMirrored.Rounded.Logout,
-                                title = "Logout",
-                                subtitle = "Sign out of your offline account",
-                                onClick = { viewModel.logout() }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
-
-                        SettingsGroup(title = "ABOUT") {
-                            SettingsRow(
-                                icon = Icons.Rounded.Info,
-                                title = "Version",
-                                subtitle = appVersion,
-                                onClick = null
-                            )
-                        }
-                    }
+                SettingsGroup(title = "ABOUT") {
+                    SettingsRow(Icons.Rounded.Info, "Version", appVersion)
                 }
             }
         }
     }
+}
 
-    // --- DIALOGS ---
-    if (showThemeDialog) {
-        ThemeSelectionDialog(
-            currentTheme = currentTheme,
-            onThemeSelected = { viewModel.setTheme(it) },
-            onDismiss = { showThemeDialog = false }
+@Composable
+private fun SettingsHeader(innerPadding: PaddingValues) {
+    val khataColors = LocalKhataColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(khataColors.headerSurface)
+            .padding(
+                top = innerPadding.calculateTopPadding() + 24.dp,
+                start = 24.dp,
+                end = 24.dp,
+                bottom = 24.dp
+            )
+    ) {
+        Text(
+            text = "Settings",
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Black,
+            color = khataColors.onHeaderSurface,
+            letterSpacing = (-1).sp
         )
-    }
-
-    if (showBudgetDialog) {
-        BudgetLimitBottomSheet(
-            currentLimit = budgetLimit,
-            onSave = { viewModel.updateBudgetLimit(it) },
-            onDismiss = { showBudgetDialog = false }
-        )
-    }
-
-    if (showClearDataDialog) {
-        ClearDataConfirmationDialog(
-            onConfirm = {
-                showClearDataDialog = false
-                viewModel.clearAllData { success ->
-                    scope.launch {
-                        if (success) snackBarHostState.showSnackbar("All data cleared successfully.")
-                        else snackBarHostState.showSnackbar("Failed to clear data.")
-                    }
-                }
-            },
-            onDismiss = { showClearDataDialog = false }
-        )
-    }
-
-    if (showNotificationRationale) {
-        NotificationRationaleDialog(
-            onEnable = {
-                showNotificationRationale = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
-            },
-            onNotNow = {
-                showNotificationRationale = false
-            }
+        Text(
+            text = "Manage your preferences & data",
+            style = MaterialTheme.typography.labelLarge,
+            color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+            fontWeight = FontWeight.Bold
         )
     }
 }
 
 @Composable
-private fun ProfileCard(
-    name: String,
-    email: String,
-    modifier: Modifier = Modifier
-) {
+private fun ProfileCard(name: String, email: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 16.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        shadowElevation = 12.dp
     ) {
-        Row(
-            modifier = Modifier.padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AvatarIcon(
-                name = name,
-                size = AvatarSize.L,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
+        Row(modifier = Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            AvatarIcon(name = name, size = AvatarSize.L)
             Spacer(modifier = Modifier.width(20.dp))
             Column {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontWeight = FontWeight.Black
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -425,10 +359,7 @@ private fun ProfileCard(
 }
 
 @Composable
-private fun SettingsGroup(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
@@ -441,12 +372,9 @@ private fun SettingsGroup(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
-            modifier = Modifier.fillMaxWidth()
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
         ) {
-            Column {
-                content()
-            }
+            Column { content() }
         }
     }
 }
@@ -457,15 +385,11 @@ private fun SettingsRow(
     title: String,
     subtitle: String,
     currentValue: String? = null,
-    isDestructive: Boolean = false,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    isDestructive: Boolean = false
 ) {
-    val contentColor = if (isDestructive) ExpenseRed else MaterialTheme.colorScheme.onSurface
-    val iconTint = if (isDestructive) ExpenseRed else MaterialTheme.colorScheme.primary
-    val iconBgColor =
-        if (isDestructive) ExpenseRed.copy(alpha = 0.1f) else MaterialTheme.colorScheme.primary.copy(
-            alpha = 0.08f
-        )
+    val khataColors = LocalKhataColors.current
+    val accentColor = if (isDestructive) khataColors.expense else MaterialTheme.colorScheme.primary
 
     Row(
         modifier = Modifier
@@ -478,15 +402,9 @@ private fun SettingsRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(iconBgColor),
-            contentAlignment = Alignment.Center
+                .background(accentColor.copy(alpha = 0.08f)), contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(24.dp)
-            )
+            Icon(icon, null, tint = accentColor, modifier = Modifier.size(24.dp))
         }
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -494,9 +412,8 @@ private fun SettingsRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = contentColor
+                color = if (isDestructive) khataColors.expense else MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
@@ -504,30 +421,23 @@ private fun SettingsRow(
                 fontWeight = FontWeight.SemiBold
             )
         }
-        if (currentValue != null) {
-            Text(
-                text = currentValue,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-        }
-        if (onClick != null) {
-            Icon(
-                Icons.Rounded.ChevronRight,
-                null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        if (currentValue != null) Text(
+            text = currentValue,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        if (onClick != null) Icon(
+            Icons.Rounded.ChevronRight,
+            null,
+            tint = MaterialTheme.colorScheme.outlineVariant
+        )
     }
 }
 
 @Composable
-private fun NotificationToggleRow(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
+private fun NotificationToggleRow(enabled: Boolean, onToggle: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -543,8 +453,8 @@ private fun NotificationToggleRow(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.NotificationsActive,
-                contentDescription = null,
+                Icons.Rounded.NotificationsActive,
+                null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
             )
@@ -554,10 +464,8 @@ private fun NotificationToggleRow(
             Text(
                 text = "Notifications",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.Black
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = if (enabled) "Enabled" else "Disabled",
                 style = MaterialTheme.typography.labelSmall,
@@ -570,10 +478,7 @@ private fun NotificationToggleRow(
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                checkedTrackColor = MaterialTheme.colorScheme.primary
             )
         )
     }
@@ -582,43 +487,40 @@ private fun NotificationToggleRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSelectionDialog(
-    currentTheme: AppTheme,
-    onThemeSelected: (AppTheme) -> Unit,
+    current: AppTheme,
+    onSelect: (AppTheme) -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 48.dp, start = 24.dp, end = 24.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
         ) {
             Text(
                 "Select Theme",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
             Spacer(modifier = Modifier.height(32.dp))
-
             AppTheme.entries.forEach { theme ->
-                val isSelected = currentTheme == theme
+                val selected = current == theme
                 Surface(
-                    onClick = { onThemeSelected(theme); onDismiss() },
+                    onClick = { onSelect(theme); onDismiss() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 6.dp),
                     shape = RoundedCornerShape(20.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(
                         alpha = 0.3f
                     ),
                     border = BorderStroke(
                         1.dp,
-                        if (isSelected) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant
+                        if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
                     )
                 ) {
                     Row(
@@ -626,22 +528,18 @@ private fun ThemeSelectionDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = when (theme) {
-                                AppTheme.LIGHT -> Icons.Rounded.LightMode
-                                AppTheme.DARK -> Icons.Rounded.DarkMode
-                                AppTheme.SYSTEM -> Icons.Rounded.SettingsSystemDaydream
+                            when (theme) {
+                                AppTheme.LIGHT -> Icons.Rounded.LightMode; AppTheme.DARK -> Icons.Rounded.DarkMode; else -> Icons.Rounded.SettingsSystemDaydream
                             },
-                            contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
+                            null,
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
-                            text = theme.name.lowercase().replaceFirstChar { it.uppercase() },
+                            theme.name.lowercase().capitalizeWord(),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
+                            fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -650,88 +548,33 @@ private fun ThemeSelectionDialog(
     }
 }
 
-private fun hasNotificationPermission(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    } else {
-        true
-    }
-
-private fun shouldShowNotificationRationale(context: Context): Boolean {
-    val activity = context.findActivity() ?: return false
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
-            activity,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        )
-    } else {
-        false
-    }
-}
-
-private fun openNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }
-        .recoverCatching {
-            val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = android.net.Uri.fromParts("package", context.packageName, null)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(fallbackIntent)
-        }
-}
-
-private fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BudgetLimitBottomSheet(
-    currentLimit: Double,
+    current: Double,
     onSave: (Double) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var textValue by remember { mutableStateOf(currentLimit.toInt().toString()) }
-
+    var value by remember { mutableStateOf(current.toInt().toString()) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 48.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 "Monthly Budget",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.Black
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Set a limit to track your spending progress.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             Spacer(modifier = Modifier.height(32.dp))
-
             OutlinedTextField(
-                value = textValue,
-                onValueChange = { if (it.all { char -> char.isDigit() }) textValue = it },
+                value = value,
+                onValueChange = { if (it.all { c -> c.isDigit() }) value = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Limit Amount", fontWeight = FontWeight.Bold) },
                 prefix = {
@@ -744,96 +587,98 @@ private fun BudgetLimitBottomSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
-                    focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                )
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
             )
-
             Spacer(modifier = Modifier.height(32.dp))
-
             Button(
-                onClick = {
-                    onSave(textValue.toDoubleOrNull() ?: currentLimit)
-                    onDismiss()
-                },
+                onClick = { onSave(value.toDoubleOrNull() ?: current); onDismiss() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    "SAVE BUDGET LIMIT",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
-            }
+                shape = RoundedCornerShape(20.dp)
+            ) { Text("SAVE BUDGET LIMIT", fontWeight = FontWeight.Black) }
         }
     }
 }
 
 @Composable
 private fun ClearDataConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val khataColors = LocalKhataColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(28.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(ExpenseRed.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Warning, null, tint = ExpenseRed)
-                }
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    "Clear All Data",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Icon(
+                    Icons.Rounded.Warning,
+                    null,
+                    tint = khataColors.expense
+                ); Spacer(Modifier.width(16.dp)); Text(
+                "Clear All Data",
+                fontWeight = FontWeight.Black
+            )
             }
         },
         text = {
             Text(
-                "This action cannot be undone. All your friends, ledgers, and transactions will be permanently deleted.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "This action is permanent and will wipe all transactions.",
+                style = MaterialTheme.typography.bodyMedium
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ExpenseRed,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.height(48.dp)
-            ) {
-                Text("Delete Everything", fontWeight = FontWeight.Bold)
-            }
+                colors = ButtonDefaults.buttonColors(containerColor = khataColors.expense),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Delete Everything") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                Text(
-                    "Cancel",
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    )
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
+
+private fun getAppVersion(c: Context) = try {
+    c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "Unknown"
+} catch (_: Exception) {
+    "Unknown"
+}
+
+private fun handleNotificationToggle(c: Context, enabled: Boolean, vm: SettingsViewModel) {
+    if (enabled) {
+        if (hasNotificationPermission(c)) vm.onEvent(SettingsEvent.ToggleNotifications(true)) else vm.onEvent(
+            SettingsEvent.RequestNotificationPermission(shouldShowNotificationRationale(c))
+        )
+    } else vm.onEvent(SettingsEvent.ToggleNotifications(false))
+}
+
+private fun hasNotificationPermission(c: Context) =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ContextCompat.checkSelfPermission(
+        c,
+        android.Manifest.permission.POST_NOTIFICATIONS
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED else true
+
+private fun shouldShowNotificationRationale(c: Context) = (c as? Activity)?.let {
+    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+        it,
+        android.Manifest.permission.POST_NOTIFICATIONS
+    )
+} ?: false
+
+private fun openNotificationSettings(c: Context) {
+    val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(
+            Settings.EXTRA_APP_PACKAGE,
+            c.packageName
+        ); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }; runCatching { c.startActivity(i) }.onFailure {
+        c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts(
+                "package",
+                c.packageName,
+                null
+            ); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+}
+
+fun String.capitalizeWord() =
+    replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString() }

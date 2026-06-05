@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -38,6 +38,7 @@ fun DirectionSegmentedControl(
     modifier: Modifier = Modifier,
     isYouPaid: Boolean, onToggle: (Boolean) -> Unit, activeColor: Color
 ) {
+    val khataColors = LocalKhataColors.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         shape = RoundedCornerShape(16.dp),
@@ -63,7 +64,7 @@ fun DirectionSegmentedControl(
 
             // 2. The morphing color of the sliding pill
             val indicatorColor by animateColorAsState(
-                targetValue = if (isYouPaid) activeColor else ExpenseRed,
+                targetValue = if (isYouPaid) activeColor else khataColors.expense,
                 animationSpec = spring(stiffness = Spring.StiffnessLow),
                 label = "indicatorColorAnim"
             )

@@ -41,7 +41,10 @@ fun EditExpenseScreen(
 
     // Wait until the viewmodel has parsed the transaction into the UI State
     if (uiState.isLoading || uiState.transactionId == null) {
-        LoadingState(modifier = Modifier.fillMaxSize())
+        LoadingState(
+            modifier = Modifier.fillMaxSize(),
+            type = dev.ajithgoveas.khatape.ui.components.SkeletonType.FORM
+        )
     } else {
         ExpenseForm(
             modifier = Modifier.fillMaxSize(),

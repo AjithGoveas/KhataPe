@@ -83,8 +83,7 @@ import dev.ajithgoveas.khatape.domain.model.Transaction
 import dev.ajithgoveas.khatape.domain.model.TransactionDirection
 import dev.ajithgoveas.khatape.ui.components.LoadingState
 import dev.ajithgoveas.khatape.ui.navigation.Route
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -116,6 +115,7 @@ fun FriendDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
+    val khataColors = LocalKhataColors.current
 
     var showReminderDialog by remember { mutableStateOf(false) }
 
@@ -164,9 +164,9 @@ fun FriendDetailScreen(
                 if (isSelection) {
                     ExtendedFloatingActionButton(
                         onClick = { viewModel.onEvent(FriendDetailEvent.SettleSelectedClicked) },
-                        containerColor = IncomeGreen, // Action color for settling
+                        containerColor = khataColors.income, // Action color for settling
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = CircleShape,
                         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)
                     ) {
                         Icon(
@@ -207,7 +207,10 @@ fun FriendDetailScreen(
     ) { innerPadding ->
         Crossfade(targetState = uiState.isLoading, label = "loading_fade") { isLoading ->
             if (isLoading) {
-                LoadingState(modifier = Modifier.fillMaxSize())
+                LoadingState(
+                    modifier = Modifier.fillMaxSize(),
+                    type = dev.ajithgoveas.khatape.ui.components.SkeletonType.FRIEND_DETAIL
+                )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
                     // Extend dark background deep enough so the white surface overlaps it perfectly
@@ -215,7 +218,7 @@ fun FriendDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillMaxHeight(0.4f)
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(khataColors.headerSurface)
                     )
 
                     FriendDetailContent(uiState, viewModel, innerPadding) {
@@ -252,6 +255,7 @@ private fun FriendDetailContent(
     innerPadding: PaddingValues,
     onOpenReminderDialog: () -> Unit
 ) {
+    val khataColors = LocalKhataColors.current
     val summary = uiState.summary
     val netBalance = if (summary != null) summary.totalCredit - summary.totalDebit else 0.0
     val friendName = summary?.name ?: "Loading..."
@@ -289,14 +293,14 @@ private fun FriendDetailContent(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
+                                        .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                         .clickable { viewModel.onEvent(FriendDetailEvent.ClearSelection) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription = "Cancel",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        tint = khataColors.onHeaderSurface
                                     )
                                 }
                                 Spacer(Modifier.width(16.dp))
@@ -304,7 +308,7 @@ private fun FriendDetailContent(
                                     text = "${uiState.selectedTransactionIds.size} Selected",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = khataColors.onHeaderSurface
                                 )
                             }
 
@@ -313,14 +317,14 @@ private fun FriendDetailContent(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
+                                    .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                     .clickable { onOpenReminderDialog() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.Alarm,
                                     contentDescription = "Set Reminder",
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    tint = khataColors.onHeaderSurface
                                 )
                             }
                         }
@@ -334,14 +338,14 @@ private fun FriendDetailContent(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
+                                    .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                     .clickable { viewModel.onEvent(FriendDetailEvent.BackClicked) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Rounded.ChevronLeft,
                                     contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    tint = khataColors.onHeaderSurface
                                 )
                             }
 
@@ -351,14 +355,14 @@ private fun FriendDetailContent(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
+                                        .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
                                         .clickable { showMenu = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.MoreVert,
                                         contentDescription = "Options",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        tint = khataColors.onHeaderSurface
                                     )
                                 }
 
@@ -366,13 +370,13 @@ private fun FriendDetailContent(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
                                     offset = DpOffset(0.dp, 8.dp),
-                                    modifier = Modifier.background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                                 ) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
                                                 "Delete Friend",
-                                                color = ExpenseRed,
+                                                color = khataColors.expense,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         },
@@ -384,7 +388,7 @@ private fun FriendDetailContent(
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
                                                 contentDescription = null,
-                                                tint = ExpenseRed
+                                                tint = khataColors.expense
                                             )
                                         }
                                     )
@@ -399,13 +403,13 @@ private fun FriendDetailContent(
                 Text(
                     text = friendName,
                     style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = khataColors.onHeaderSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Active Ledger",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = khataColors.onHeaderSurface.copy(alpha = 0.6f)
                 )
             }
         }
@@ -422,7 +426,7 @@ private fun FriendDetailContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp)
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(khataColors.headerSurface)
                 )
 
                 // The main white content surface sheet
@@ -520,6 +524,7 @@ private fun LedgerStatusCard(
     onRemindClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val khataColors = LocalKhataColors.current
     val isOwedToYou = netBalance > 0
     val isSettled = netBalance == 0.0
 
@@ -531,18 +536,17 @@ private fun LedgerStatusCard(
 
     val accentColor = when {
         isSettled -> MaterialTheme.colorScheme.onSurfaceVariant
-        isOwedToYou -> IncomeGreen
-        else -> ExpenseRed
+        isOwedToYou -> khataColors.income
+        else -> khataColors.expense
     }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .zIndex(1f), // Explicit layer override to prevent overlap clipping
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 14.dp, // High elevation for a soft, premium diffused glow
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier.padding(28.dp),
@@ -654,8 +658,9 @@ private fun TransactionReceiptItem(
         else -> Icons.AutoMirrored.Rounded.ReceiptLong
     }
 
+    val khataColors = LocalKhataColors.current
     val isCredit = transaction.direction == TransactionDirection.CREDIT
-    val amountColor = if (isCredit) IncomeGreen else ExpenseRed
+    val amountColor = if (isCredit) khataColors.income else khataColors.expense
     val directionText = if (isCredit) "You Paid" else "They Paid"
 
     val dateStr = Instant.ofEpochMilli(transaction.timestamp)

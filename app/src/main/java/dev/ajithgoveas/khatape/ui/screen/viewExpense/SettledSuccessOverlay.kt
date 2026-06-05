@@ -32,12 +32,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import kotlinx.coroutines.delay
 
 @Composable
 fun SettledSuccessOverlay(onDismiss: () -> Unit) {
     var isVisible by remember { mutableStateOf(false) }
+    val khataColors = LocalKhataColors.current
 
     // Native Compose Spring for perfect bounce physics
     val scale by animateFloatAsState(
@@ -80,14 +81,14 @@ fun SettledSuccessOverlay(onDismiss: () -> Unit) {
                 Surface(
                     modifier = Modifier.size(120.dp),
                     shape = CircleShape,
-                    color = IncomeGreen.copy(alpha = 0.15f)
+                    color = khataColors.income.copy(alpha = 0.15f)
                 ) {}
 
                 // Inner Solid Checkmark
                 Surface(
                     modifier = Modifier.size(80.dp),
                     shape = CircleShape,
-                    color = IncomeGreen
+                    color = khataColors.income
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
@@ -108,4 +109,4 @@ fun SettledSuccessOverlay(onDismiss: () -> Unit) {
             )
         }
     }
-}
+}

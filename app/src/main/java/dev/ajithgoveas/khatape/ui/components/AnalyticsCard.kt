@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
@@ -24,8 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 
 @Composable
 fun AnalyticsCard(
@@ -70,13 +68,14 @@ private fun SummaryMetricCard(
     trendIsPositive: Boolean,
     backgroundColor: Color
 ) {
-    val trendColor = if (trendIsPositive) IncomeGreen else ExpenseRed
+    val khataColors = LocalKhataColors.current
+    val trendColor = if (trendIsPositive) khataColors.income else khataColors.expense
     val trendIcon =
         if (trendIsPositive) Icons.AutoMirrored.Rounded.CallReceived else Icons.AutoMirrored.Rounded.CallMade
 
     Surface(
         modifier = modifier.height(110.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = backgroundColor
     ) {
         Column(

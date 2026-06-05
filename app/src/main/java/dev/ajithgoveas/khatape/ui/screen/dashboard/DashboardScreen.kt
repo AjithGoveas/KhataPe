@@ -4,8 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +30,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -41,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,18 +59,15 @@ import dev.ajithgoveas.khatape.domain.usecase.analytics.TrendResult
 import dev.ajithgoveas.khatape.ui.components.AnalyticsCard
 import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
+import dev.ajithgoveas.khatape.ui.components.DynamicSearchBar
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendPosition
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.LineChart
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineParameters
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineType
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
-import dev.ajithgoveas.khatape.ui.theme.ExpenseRed
-import dev.ajithgoveas.khatape.ui.theme.IncomeGreen
+import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import org.koin.androidx.compose.koinViewModel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 @Composable
@@ -72,12 +75,16 @@ fun DashboardScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
-    onCustomerClick: (Long) -> Unit = {}
+    onCustomerClick: (Long) -> Unit = {},
+    onRecentsClick: () -> Unit
 ) {
     val summaries by viewModel.summaries.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val hasSeenRationale by viewModel.hasSeenNotificationRationale.collectAsStateWithLifecycle()
     val netWorthTrendState by viewModel.netWorthTrend.collectAsStateWithLifecycle()
+
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchActive by remember { mutableStateOf(false) }
 
     var showRationale by remember(hasSeenRationale) { mutableStateOf(!hasSeenRationale) }
 
@@ -88,16 +95,8 @@ fun DashboardScreen(
         }
     )
 
-    val fallbackXAxisLabels = remember {
-        val formatter = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
-        val calendar = java.util.Calendar.getInstance()
-        val list = mutableListOf<String>()
-        calendar.add(java.util.Calendar.DAY_OF_YEAR, -6)
-        for (i in 0..6) {
-            list.add(formatter.format(calendar.time))
-            calendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
-        }
-        list
+    val visibleState = remember {
+        MutableTransitionState(initialState = false).apply { targetState = true }
     }
 
     val balanceState by remember(summaries) {
@@ -111,292 +110,35 @@ fun DashboardScreen(
     }
     val (totalReceivable, totalPayable, netBalance) = balanceState
 
+    val filteredSummaries = remember(summaries, searchQuery) {
+        if (searchQuery.isBlank()) summaries
+        else summaries.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
-        bottomBar = {
-            BottomNavigationBar(navController)
-        }
+        bottomBar = { BottomNavigationBar(navController) }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
-            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 24.dp)
-        ) {
-            // --- TOP HEADER SECTION ---
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = innerPadding.calculateTopPadding() + 24.dp)
-                ) {
-                    // Header Row & Balance (Grouped with standard padding)
-                    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AvatarIcon(
-                                    name = userName,
-                                    size = AvatarSize.M,
-                                    containerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.onBackground
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Hello, Good morning",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = userName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = "Search",
-                                    tint = MaterialTheme.colorScheme.onBackground
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
-
-                        Text(
-                            text = "Available balance",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "₹${"%,.0f".format(abs(netBalance))}",
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-1.5).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
-                        when (val trend = netWorthTrendState) {
-                            is TrendResult.Success -> {
-                                val sdf = java.text.SimpleDateFormat(
-                                    "dd MMM",
-                                    java.util.Locale.getDefault()
-                                )
-                                val dayNameFormatter =
-                                    java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
-
-                                val trendPoints = trend.labels.zip(trend.lineParameters.data)
-                                    .mapNotNull { (lbl, valStr) ->
-                                        try {
-                                            val parsedDate = sdf.parse(lbl)
-                                            if (parsedDate != null) {
-                                                val cal = java.util.Calendar.getInstance()
-                                                cal.time = parsedDate
-                                                val currentYear = java.util.Calendar.getInstance()
-                                                    .get(java.util.Calendar.YEAR)
-                                                cal.set(java.util.Calendar.YEAR, currentYear)
-                                                cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
-                                                cal.set(java.util.Calendar.MINUTE, 59)
-                                                cal.set(java.util.Calendar.SECOND, 59)
-                                                cal.timeInMillis to valStr
-                                            } else null
-                                        } catch (_: Exception) {
-                                            null
-                                        }
-                                    }.sortedBy { it.first }
-
-                                val consecutiveData = mutableListOf<Double>()
-                                val consecutiveLabels = mutableListOf<String>()
-
-                                val cal = java.util.Calendar.getInstance()
-                                cal.add(java.util.Calendar.DAY_OF_YEAR, -6)
-
-                                var lastBalance = 0.0
-                                val windowStartMillis = cal.run {
-                                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                                    set(java.util.Calendar.MINUTE, 0)
-                                    set(java.util.Calendar.SECOND, 0)
-                                    set(java.util.Calendar.MILLISECOND, 0)
-                                    timeInMillis
-                                }
-
-                                val pointBeforeWindow =
-                                    trendPoints.lastOrNull { it.first < windowStartMillis }
-                                if (pointBeforeWindow != null) {
-                                    lastBalance = pointBeforeWindow.second
-                                }
-
-                                for (i in 0..6) {
-                                    val dayEnd = cal.run {
-                                        set(java.util.Calendar.HOUR_OF_DAY, 23)
-                                        set(java.util.Calendar.MINUTE, 59)
-                                        set(java.util.Calendar.SECOND, 59)
-                                        set(java.util.Calendar.MILLISECOND, 999)
-                                        timeInMillis
-                                    }
-
-                                    val latestPointBeforeOrOnDay =
-                                        trendPoints.lastOrNull { it.first <= dayEnd }
-                                    if (latestPointBeforeOrOnDay != null) {
-                                        lastBalance = latestPointBeforeOrOnDay.second
-                                    }
-
-                                    consecutiveData.add(lastBalance)
-                                    consecutiveLabels.add(dayNameFormatter.format(cal.time))
-
-                                    cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
-                                }
-
-                                val params = trend.lineParameters.copy(
-                                    data = consecutiveData,
-                                    lineColor = Color.White
-                                )
-                                params to consecutiveLabels
-                            }
-
-                            is TrendResult.Empty -> {
-                                LineParameters(
-                                    label = "Trend",
-                                    data = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                                    lineColor = Color.White,
-                                    lineType = LineType.CURVED_LINE,
-                                    lineShadow = true
-                                ) to fallbackXAxisLabels
-                            }
-                        }
-                    }
-
-                    // --- IMMERSIVE LINE CHART (Stretches Wider) ---
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(800)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp) // Slightly taller for better visualization
-                            .padding(horizontal = 8.dp) // Minimal horizontal padding for immersive effect
-                    ) {
-                        LineChart(
-                            linesParameters = listOf(lineParams),
-                            xAxisData = xAxisLabels,
-                            isGrid = false,
-                            showYAxis = false,
-                            showXAxis = true,
-                            legendPosition = LegendPosition.DISAPPEAR,
-                            xAxisStyle = MaterialTheme.typography.labelSmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            )
-                        )
-                    }
-
-                    // Chart Info Text (Back to standard padding)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Graph representing stats past one week",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        DashboardContent(
+            userName = userName,
+            summaries = filteredSummaries,
+            netWorthTrendState = netWorthTrendState,
+            totalReceivable = totalReceivable,
+            totalPayable = totalPayable,
+            netBalance = netBalance,
+            visibleState = visibleState,
+            innerPadding = innerPadding,
+            onCustomerClick = onCustomerClick,
+            onRecentsClick = onRecentsClick,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            isSearchActive = isSearchActive,
+            onToggleSearch = {
+                isSearchActive = it
+                if (!it) searchQuery = ""
             }
-
-
-            // --- BRIDGING SECTION ---
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 65.dp),
-                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
-                        Spacer(modifier = Modifier.height(65.dp + 8.dp))
-                    }
-
-                    AnalyticsCard(
-                        totalPayable = totalPayable.toInt(),
-                        totalReceivable = totalReceivable.toInt(),
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-                }
-            }
-
-            // --- RECENT TRANSACTIONS ---
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Recent Transactions",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "see all",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { /* Handle click */ }
-                    )
-                }
-            }
-
-            if (summaries.isEmpty()) {
-                item { EmptyDashboardState() }
-            } else {
-                items(summaries, key = { it.friendId }) { summary ->
-                    DesignTransactionItem(
-                        summary = summary,
-                        onClick = { onCustomerClick(summary.friendId) },
-                        modifier = Modifier.animateItem()
-                    )
-                }
-            }
-        }
+        )
     }
 
     if (showRationale) {
@@ -418,19 +160,372 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun DashboardContent(
+    userName: String,
+    summaries: List<FriendSummary>,
+    netWorthTrendState: TrendResult,
+    totalReceivable: Double,
+    totalPayable: Double,
+    netBalance: Double,
+    visibleState: MutableTransitionState<Boolean>,
+    innerPadding: PaddingValues,
+    onCustomerClick: (Long) -> Unit,
+    onRecentsClick: () -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    isSearchActive: Boolean,
+    onToggleSearch: (Boolean) -> Unit
+) {
+    val khataColors = LocalKhataColors.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 40.dp)
+    ) {
+        item {
+            DashboardHeader(
+                userName = userName,
+                netBalance = netBalance,
+                netWorthTrendState = netWorthTrendState,
+                visibleState = visibleState,
+                innerPadding = innerPadding,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchActive = isSearchActive,
+                onToggleSearch = onToggleSearch
+            )
+        }
+
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(khataColors.headerSurface)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 65.dp),
+                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Spacer(modifier = Modifier.height(80.dp))
+                }
+
+                AnalyticsCard(
+                    totalPayable = totalPayable.toInt(),
+                    totalReceivable = totalReceivable.toInt(),
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isSearchActive) "Search Results" else "Recent Ledgers",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!isSearchActive) {
+                    Text(
+                        text = "View All",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onRecentsClick() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        if (summaries.isEmpty()) {
+            item {
+                if (isSearchActive) {
+                    EmptySearchState()
+                } else {
+                    EmptyDashboardState(onAddClick = onRecentsClick)
+                }
+            }
+        } else {
+            items(summaries, key = { it.friendId }) { summary ->
+                DesignTransactionItem(
+                    summary = summary,
+                    onClick = { onCustomerClick(summary.friendId) },
+                    modifier = Modifier.animateItem()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardHeader(
+    userName: String,
+    netBalance: Double,
+    netWorthTrendState: TrendResult,
+    visibleState: MutableTransitionState<Boolean>,
+    innerPadding: PaddingValues,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    isSearchActive: Boolean,
+    onToggleSearch: (Boolean) -> Unit
+) {
+    val khataColors = LocalKhataColors.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(khataColors.headerSurface)
+            .padding(top = innerPadding.calculateTopPadding() + 24.dp)
+    ) {
+        // Top Profile Section / Search Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .height(56.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = isSearchActive,
+                transitionSpec = {
+                    fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                },
+                label = "HeaderSearchAnim"
+            ) { active ->
+                if (active) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        IconButton(
+                            onClick = { onToggleSearch(false) },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Close Search",
+                                tint = khataColors.onHeaderSurface
+                            )
+                        }
+                        DynamicSearchBar(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = "Search ledgers...",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AvatarIcon(
+                                name = userName,
+                                size = AvatarSize.M,
+                                containerColor = khataColors.onHeaderSurface.copy(alpha = 0.12f),
+                                contentColor = khataColors.onHeaderSurface
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Good Morning,",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = userName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = khataColors.onHeaderSurface
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { onToggleSearch(true) },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = "Search",
+                                tint = khataColors.onHeaderSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Balance Section
+        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+            Text(
+                text = "NET POSITION",
+                style = MaterialTheme.typography.labelSmall,
+                color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp
+            )
+            Text(
+                text = "₹${"%,.0f".format(abs(netBalance))}",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-1.5).sp
+                ),
+                color = khataColors.onHeaderSurface
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Line Chart
+        AnimatedVisibility(
+            visibleState = visibleState,
+            enter = fadeIn(tween(1000, 200)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .padding(horizontal = 8.dp)
+        ) {
+            val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
+                processTrendData(netWorthTrendState, khataColors.onHeaderSurface)
+            }
+
+            LineChart(
+                linesParameters = listOf(lineParams),
+                xAxisData = xAxisLabels,
+                isGrid = false,
+                showYAxis = false,
+                showXAxis = true,
+                legendPosition = LegendPosition.DISAPPEAR,
+                xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                    color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 10.sp
+                )
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null,
+                tint = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Account equity trend over last 7 days",
+                style = MaterialTheme.typography.labelSmall,
+                color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+private fun processTrendData(
+    trendState: TrendResult,
+    color: androidx.compose.ui.graphics.Color
+): Pair<LineParameters, List<String>> {
+    val fallbackXLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+
+    return when (trendState) {
+        is TrendResult.Success -> {
+            val sdf = java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault())
+            val dayNameFormatter = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
+
+            val trendPoints = trendState.labels.zip(trendState.lineParameters.data)
+                .mapNotNull { (lbl, valStr) ->
+                    try {
+                        sdf.parse(lbl)?.let {
+                            val cal = java.util.Calendar.getInstance()
+                            cal.time = it
+                            cal.set(
+                                java.util.Calendar.YEAR,
+                                java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                            )
+                            cal.timeInMillis to valStr
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }.sortedBy { it.first }
+
+            val consecutiveData = mutableListOf<Double>()
+            val consecutiveLabels = mutableListOf<String>()
+            val cal = java.util.Calendar.getInstance()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -6)
+
+            var lastBalance = 0.0
+            for (i in 0..6) {
+                val dayEnd = cal.run {
+                    set(java.util.Calendar.HOUR_OF_DAY, 23); set(java.util.Calendar.MINUTE, 59)
+                    timeInMillis
+                }
+                trendPoints.lastOrNull { it.first <= dayEnd }?.let { lastBalance = it.second }
+                consecutiveData.add(lastBalance)
+                consecutiveLabels.add(dayNameFormatter.format(cal.time))
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+
+            trendState.lineParameters.copy(
+                data = consecutiveData,
+                lineColor = color
+            ) to consecutiveLabels
+        }
+
+        else -> LineParameters(
+            label = "Trend",
+            data = List(7) { 0.0 },
+            lineColor = color,
+            lineType = LineType.CURVED_LINE,
+            lineShadow = true
+        ) to fallbackXLabels
+    }
+}
+
+@Composable
 private fun DesignTransactionItem(
     summary: FriendSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val khataColors = LocalKhataColors.current
     val netBalance = summary.totalCredit - summary.totalDebit
     val isPositive = netBalance > 0
     val isSettled = netBalance == 0.0
 
     val amountColor = when {
         isSettled -> MaterialTheme.colorScheme.onSurfaceVariant
-        isPositive -> IncomeGreen
-        else -> ExpenseRed
+        isPositive -> khataColors.income
+        else -> khataColors.expense
     }
 
     Surface(
@@ -441,13 +536,13 @@ private fun DesignTransactionItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AvatarIcon(
                 name = summary.name,
                 size = AvatarSize.M,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 contentColor = MaterialTheme.colorScheme.onSurface
             )
 
@@ -455,21 +550,21 @@ private fun DesignTransactionItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isPositive) "Received from ${summary.name}" else "Paid to ${summary.name}",
+                    text = summary.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = "Khata Ledger",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        text = if (isPositive) "Owes you money" else if (isSettled) "All settled" else "You owe money",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -479,22 +574,22 @@ private fun DesignTransactionItem(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "${if (isPositive) "+" else if (isSettled) "" else "-"}₹${abs(netBalance).toInt()}",
+                    text = "${if (isPositive) "+" else if (isSettled) "" else "-"}₹${
+                        "%,.0f".format(
+                            abs(netBalance)
+                        )
+                    }",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = amountColor
                 )
-                Spacer(Modifier.height(6.dp))
-
-                val dateStr = Instant.ofEpochMilli(System.currentTimeMillis())
-                    .atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("dd MMM yyyy")).lowercase()
-
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = dateStr,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    text = "LATEST ACTIVITY",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.5.sp
                 )
             }
         }
@@ -502,33 +597,86 @@ private fun DesignTransactionItem(
 }
 
 @Composable
-private fun EmptyDashboardState() {
+private fun EmptyDashboardState(
+    onAddClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(vertical = 48.dp),
+            .padding(vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .size(72.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
-            Text("📝", fontSize = 24.sp)
+            Text("📊", fontSize = 28.sp)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
-            "No Records Yet",
+            "No Active Ledgers",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Your financial history will appear here.",
+            "Your recent transactions will appear here.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            onClick = onAddClick,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ) {
+            Text(
+                text = "Add Your First Friend",
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptySearchState() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 64.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.Search,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "No Matches Found",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Try a different name or ledger title.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

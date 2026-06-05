@@ -31,38 +31,42 @@ structural safety, and visual consistency.
 
 ---
 
-## 2. Visual & Theming Design System (The "KhataPe Philosophy")
+## 2. Visual & Theming Design System (v3 Final Specification)
 
-* **The Inversion Rule:**
-    * **Light Mode:** Crisp Black Ink on Pure White Paper Canvas. Core backgrounds use
-      `FloralWhite`, while floating elements/cards sit as `PureWhite` blocks over it.
-    * **Dark Mode:** Luminous White Elements on Deep Dark Velvet Canvas. Everything is absolute
-      monochrome `CarbonBlack` / `PureBlack`.
+* **The Inversion Rule & Dynamic Status Bars:**
+    * **Light Mode:** Crisp Black Ink on Warm Floral Paper Canvas. Core backgrounds use `FloralWhite` (`#FFFAF0`), while floating elements/cards sit as `PureWhite` (`#FFFFFF`) blocks over it. Status bar icons are inverted (white icons on black header).
+    * **Dark Mode:** Luminous White Elements on Absolute Velvet Canvas. Everything is absolute monochrome OLED black (`#000000`) and carbon black (`#121214`). Status bar icons are inverted (black icons on white header).
 
-
-* **Strict Theming & Token Enforcement:**
-    * **NEVER** use hardcoded hex colors inside structural UI screens.
-    * Always use `MaterialTheme.colorScheme` tokens (`primary`, `surface`, `onSurface`,
-      `surfaceVariant`, `outline`, etc.) to support seamless system theme toggling.
-    * When referencing financial metrics, the agent **MUST** check `Color.kt` for explicit semantic
-      aliases (`IncomeGreen`, `ExpenseRed`) before assigning colors.
-
+* **Three-Voice Color Architecture:**
+    1. **Monochrome Structure:** Black/White/Grays (`background`, `surface`, `onSurface`, `outline`, `headerSurface`, `onHeaderSurface`).
+    2. **Electric Indigo Accent:** Brand accent (`#4F46E5` light, `#818CF8` dark mapped to `primary`) used strictly for buttons, focused inputs, active states.
+    3. **Semantic Accents:** Financial meaning (`income`, `expense`, `warning`) supplied via `LocalKhataColors` static composition local. **Never** import raw colors directly in UI screens.
+    ```kotlin
+    val khataColors = LocalKhataColors.current
+    khataColors.income // Modern green
+    khataColors.expense // Modern red
+    ```
 
 * **Layout Pattern (The "Immersive Header Bridge"):**
-    * Use a deep dark backdrop layer for headers that completely bleeds edge-to-edge into the top
-      system
-      status bar box.
-    * Transition down to interactive scroll sections using an overlapping surface with a curved
-      header
-      anchor (`RoundedCornerShape(32.dp)` or `36.dp`).
-    * Maintain distinct, high-contrast separation at card and layout boundaries.
+    * Use a dark backdrop layer (`khataColors.headerSurface`) for headers that bleeds edge-to-edge into status bar.
+    * Transition down to scroll sections using `RoundedCornerShape(32.dp)` or `HeaderBridgeShape` overlapping container.
+    * Floating cards/sheets must use `surface` + `BorderStroke(1.dp, outline)` or `outlineVariant` with no shadows or `tonalElevation`.
 
+* **Typography (Inter Family):**
+    * Loaded via `GoogleFont.Provider` (Inter).
+    * Large displays use `FontWeight.Black` (900) and negative letter tracking (e.g. `displayLarge` is 48sp, weight 900, -1.5sp tracking) for fintech signature.
+    * Small labels use positive tracking (+0.5sp) for readability.
+    * Special extension styles: `CurrencyDisplay` (40sp, weight 900, -1.5sp tracking) and `AmountInline` (16sp, weight 700, -0.25sp tracking).
 
-* **Typography & Polish:**
-    * Maintain a premium, minimalist, editorial look (Shadcn-inspired).
-    * **Headers:** `FontWeight.Black` or `Bold`.
-    * **Metadata (Dates, Categories, Subtitles):** `FontWeight.SemiBold` or `Medium`.
-    * Use generous `Spacer` values to provide structural breathing room.
+* **Shape scale & Interactive cues:**
+    * Pill shapes (`CircleShape` / `PillShape`) indicate interactive elements (buttons, chips, active tab indicators, FABs).
+    * Rounded Rectangles indicate structural container surfaces: `shapes.medium` (12.dp) for secondary cards/dialogs, `shapes.extraLarge` (24.dp) for feature cards and ledger stripes.
+
+* **Onboarding Dark-Lock Protocol:**
+    * Lock the walkthrough screen to cinematic dark mode by wrapping it with `KhataPeTheme(darkTheme = true)`. Do not hardcode hex colors.
+
+* **Bottom Navigation Bar:**
+    * Use rectangular nav bar, 0.dp elevation with `outlineVariant` borders. Draw active items with a capsule indicator pill using `primaryContainer` background fill and `primary` icon tint.
 
 ---
 
@@ -124,6 +128,7 @@ structural safety, and visual consistency.
   than assuming or creating a custom color object."
 * "When in doubt, prioritize the 'Black-on-White' visual contrast hierarchy over 'convenience'
   coding."
+* "Always maintain header and theme consistency across all screens by using the inverted semantic colors (`headerSurface` and `onHeaderSurface`) for all immersive header boxes, title text, and top action buttons (back chevron, search, menu options) in both Light and Dark modes. Never use standard `background`/`onBackground` or `surface`/`onSurface` inside immersive header sections."
 * **Agent Strictness Level: MAXIMUM.** If a user requests a component or a layout refactor, provide
   the **complete, production-ready implementation**. Do not skip imports, do not abbreviate layout
   structures, and do not use placeholders like `// TODO: implement logic here`. Implement the logic
