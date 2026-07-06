@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -98,7 +99,10 @@ import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendP
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.PieChart
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
+import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
+import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
+import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass
 import org.koin.androidx.compose.koinViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -198,33 +202,41 @@ fun AnalyticsScreen(
         }
     }
 
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
         bottomBar = { BottomNavigationBar(navController) }
     ) { innerPadding ->
-        Crossfade(targetState = uiState.isLoading, label = "LoadingFade") { isLoading ->
-            if (isLoading) {
-                LoadingState(
-                    modifier = Modifier.fillMaxSize(),
-                    type = dev.ajithgoveas.khatape.ui.components.SkeletonType.ANALYTICS
-                )
-            } else {
-                AnalyticsContent(
-                    uiState = uiState,
-                    visibleState = visibleState,
-                    navController = navController,
-                    onTimeframeChange = { viewModel.onEvent(AnalyticsEvent.SetTimeframe(it)) },
-                    onExportClick = { viewModel.onEvent(AnalyticsEvent.ExportStatementClicked) },
-                    innerPadding = innerPadding,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { searchQuery = it },
-                    isSearchActive = isSearchActive,
-                    onToggleSearch = {
-                        isSearchActive = it
-                        if (!it) searchQuery = ""
-                    }
-                )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Crossfade(targetState = uiState.isLoading, label = "LoadingFade") { isLoading ->
+                if (isLoading) {
+                    LoadingState(
+                        modifier = Modifier.fillMaxSize(),
+                        type = dev.ajithgoveas.khatape.ui.components.SkeletonType.ANALYTICS
+                    )
+                } else {
+                    AnalyticsContent(
+                        uiState = uiState,
+                        visibleState = visibleState,
+                        navController = navController,
+                        onTimeframeChange = { viewModel.onEvent(AnalyticsEvent.SetTimeframe(it)) },
+                        onExportClick = { viewModel.onEvent(AnalyticsEvent.ExportStatementClicked) },
+                        innerPadding = innerPadding,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        isSearchActive = isSearchActive,
+                        onToggleSearch = {
+                            isSearchActive = it
+                            if (!it) searchQuery = ""
+                        }
+                    )
+                }
             }
         }
     }
@@ -640,6 +652,8 @@ private fun AnalyticsContent(
     onToggleSearch: (Boolean) -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
     val timeframeLabels = listOf("Week", "Month", "6 Months", "Year")
     val selectedLabel = timeframeLabels[uiState.selectedTimeframe]
 
@@ -678,9 +692,14 @@ private fun AnalyticsContent(
                         )
                     )
                     .statusBarsPadding()
-                    .padding(top = 24.dp, bottom = 48.dp)
+                    .padding(top = 24.dp, bottom = 48.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -812,7 +831,8 @@ private fun AnalyticsContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.TopCenter
             ) {
                 // Background extension of the dark header for overlap
                 Box(
@@ -823,7 +843,9 @@ private fun AnalyticsContent(
                 )
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp),
                     shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 0.dp
@@ -851,204 +873,424 @@ private fun AnalyticsContent(
                                 Spacer(modifier = Modifier.height(32.dp))
                             }
                         }
-                        Spacer(modifier = Modifier.height(40.dp))
 
-                        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                            TimeframeSegmentedControl(
-                                selectedIndex = uiState.selectedTimeframe,
-                                options = timeframeLabels,
-                                onUpdate = onTimeframeChange
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(40.dp))
-
-                        // Net Position - Editorial Display
-                        AnimatedVisibility(
-                            visibleState = visibleState,
-                            enter = fadeIn(tween(1000, 400)) + slideInVertically { 20 }
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                                Text(
-                                    text = "Net Position - Past $selectedLabel",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.5.sp
+                        if (isCompact) {
+                            Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+                                TimeframeSegmentedControl(
+                                    selectedIndex = uiState.selectedTimeframe,
+                                    options = timeframeLabels,
+                                    onUpdate = onTimeframeChange
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                AnimatedContent(
-                                    targetState = uiState.overview.netBalance,
-                                    transitionSpec = {
-                                        slideInVertically { height -> height } + fadeIn() togetherWith
-                                                slideOutVertically { height -> -height } + fadeOut()
-                                    },
-                                    label = "NetBalanceAnim"
-                                ) { balance ->
-                                    Text(
-                                        text = "₹${"%,.0f".format(abs(balance))}",
-                                        style = MaterialTheme.typography.displayLarge.copy(
-                                            fontSize = 60.sp,
-                                            fontWeight = FontWeight.Black,
-                                            letterSpacing = (-2.5).sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                            }
 
-                                if (uiState.overview.totalReceivable > 0) {
-                                    val savingsRate =
-                                        ((uiState.overview.totalReceivable - uiState.overview.totalPayable) / uiState.overview.totalReceivable * 100).coerceIn(
-                                            0.0,
-                                            100.0
-                                        )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 8.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.TrendingUp,
-                                            contentDescription = null,
-                                            tint = khataColors.income,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            // Net Position - Editorial Display
+                            AnimatedVisibility(
+                                visibleState = visibleState,
+                                enter = fadeIn(tween(1000, 400)) + slideInVertically { 20 }
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                                    Text(
+                                        text = "Net Position - Past $selectedLabel",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    AnimatedContent(
+                                        targetState = uiState.overview.netBalance,
+                                        transitionSpec = {
+                                            slideInVertically { height -> height } + fadeIn() togetherWith
+                                                    slideOutVertically { height -> -height } + fadeOut()
+                                        },
+                                        label = "NetBalanceAnim"
+                                    ) { balance ->
                                         Text(
-                                            text = "${savingsRate.toInt()}% cash retention rate",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = khataColors.income,
-                                            fontWeight = FontWeight.Black
+                                            text = "₹${"%,.0f".format(abs(balance))}",
+                                            style = MaterialTheme.typography.displayLarge.copy(
+                                                fontSize = 60.sp,
+                                                fontWeight = FontWeight.Black,
+                                                letterSpacing = (-2.5).sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
+                                    }
+
+                                    if (uiState.overview.totalReceivable > 0) {
+                                        val savingsRate =
+                                            ((uiState.overview.totalReceivable - uiState.overview.totalPayable) / uiState.overview.totalReceivable * 100).coerceIn(
+                                                0.0,
+                                                100.0
+                                            )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.TrendingUp,
+                                                contentDescription = null,
+                                                tint = khataColors.income,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "${savingsRate.toInt()}% cash retention rate",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = khataColors.income,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(40.dp))
+                            Spacer(modifier = Modifier.height(40.dp))
 
-                        // --- BAR CHART ---
-                        AnimatedVisibility(
-                            visibleState = visibleState,
-                            enter = fadeIn(tween(1000, 600)) + slideInVertically { 20 }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp)
-                                    .padding(horizontal = 16.dp)
+                            // --- BAR CHART ---
+                            AnimatedVisibility(
+                                visibleState = visibleState,
+                                enter = fadeIn(tween(1000, 600)) + slideInVertically { 20 }
                             ) {
-                                val realData = uiState.cashFlowData
-                                val dynamicLabels =
-                                    remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
-                                        uiState.cashFlowLabels.ifEmpty {
-                                            when (uiState.selectedTimeframe) {
-                                                0 -> listOf(
-                                                    "Sun",
-                                                    "Mon",
-                                                    "Tue",
-                                                    "Wed",
-                                                    "Thu",
-                                                    "Fri",
-                                                    "Sat"
-                                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(260.dp)
+                                        .padding(horizontal = 16.dp)
+                                ) {
+                                    val realData = uiState.cashFlowData
+                                    val dynamicLabels =
+                                        remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
+                                            uiState.cashFlowLabels.ifEmpty {
+                                                when (uiState.selectedTimeframe) {
+                                                    0 -> listOf(
+                                                        "Sun",
+                                                        "Mon",
+                                                        "Tue",
+                                                        "Wed",
+                                                        "Thu",
+                                                        "Fri",
+                                                        "Sat"
+                                                    )
 
-                                                1 -> listOf("W1", "W2", "W3", "W4")
-                                                2 -> {
-                                                    val currentMonth = LocalDate.now()
-                                                    (5 downTo 0).map {
-                                                        currentMonth.minusMonths(it.toLong()).month.getDisplayName(
-                                                            TextStyle.SHORT,
-                                                            Locale.getDefault()
-                                                        )
+                                                    1 -> listOf("W1", "W2", "W3", "W4")
+                                                    2 -> {
+                                                        val currentMonth = LocalDate.now()
+                                                        (5 downTo 0).map {
+                                                            currentMonth.minusMonths(it.toLong()).month.getDisplayName(
+                                                                TextStyle.SHORT,
+                                                                Locale.getDefault()
+                                                            )
+                                                        }
                                                     }
-                                                }
 
-                                                else -> listOf(
-                                                    "Jan",
-                                                    "Mar",
-                                                    "May",
-                                                    "Jul",
-                                                    "Sep",
-                                                    "Nov"
-                                                )
+                                                    else -> listOf(
+                                                        "Jan",
+                                                        "Mar",
+                                                        "May",
+                                                        "Jul",
+                                                        "Sep",
+                                                        "Nov"
+                                                    )
+                                                }
                                             }
                                         }
+
+                                    val chartData =
+                                        if (realData.isNotEmpty() && realData.first().data.isNotEmpty()) {
+                                            realData
+                                        } else {
+                                            val listSize = dynamicLabels.size
+                                            listOf(
+                                                BarParameters(
+                                                    dataName = "To Get",
+                                                    data = List(listSize) { 0.0 },
+                                                    barColor = khataColors.income
+                                                ),
+                                                BarParameters(
+                                                    dataName = "To Give",
+                                                    data = List(listSize) { 0.0 },
+                                                    barColor = khataColors.expense
+                                                )
+                                            )
+                                        }
+
+                                    BarChart(
+                                        chartParameters = chartData,
+                                        xAxisData = dynamicLabels,
+                                        isShowGrid = true,
+                                        gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                        showYAxis = false,
+                                        barWidth = if (uiState.selectedTimeframe > 1) 12.dp else 24.dp,
+                                        spaceBetweenBars = 6.dp,
+                                        spaceBetweenGroups = if (uiState.selectedTimeframe > 1) 24.dp else 40.dp,
+                                        barCornerRadius = 4.dp,
+                                        legendPosition = LegendPosition.BOTTOM,
+                                        xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+                                AnalyticsCard(
+                                    totalReceivable = uiState.overview.totalReceivable.toInt(),
+                                    totalPayable = uiState.overview.totalPayable.toInt(),
+                                    timeframeLabel = selectedLabel
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            BudgetProgressCard(
+                                totalExpense = uiState.overview.totalPayable,
+                                budgetLimit = uiState.budgetLimit
+                            )
+
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            Text(
+                                text = "Distribution Breakdown",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+                                DistributionDonutCard(
+                                    uiState = uiState,
+                                    isShowingDebts = isShowingDebts,
+                                    isShowingCategories = isShowingCategories,
+                                    onShowingDebtsChange = { isShowingDebts = it },
+                                    onShowingCategoriesChange = { isShowingCategories = it }
+                                )
+                            }
+                        } else {
+                            // Side-by-side Layout for Medium / Expanded Screen
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Net Position
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Net Position - Past $selectedLabel",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    AnimatedContent(
+                                        targetState = uiState.overview.netBalance,
+                                        transitionSpec = {
+                                            slideInVertically { height -> height } + fadeIn() togetherWith
+                                                    slideOutVertically { height -> -height } + fadeOut()
+                                        },
+                                        label = "NetBalanceAnim"
+                                    ) { balance ->
+                                        Text(
+                                            text = "₹${"%,.0f".format(abs(balance))}",
+                                            style = MaterialTheme.typography.displayLarge.copy(
+                                                fontSize = 52.sp,
+                                                fontWeight = FontWeight.Black,
+                                                letterSpacing = (-2.5).sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
 
-                                val chartData =
-                                    if (realData.isNotEmpty() && realData.first().data.isNotEmpty()) {
-                                        realData
-                                    } else {
-                                        val listSize = dynamicLabels.size
-                                        listOf(
-                                            BarParameters(
-                                                dataName = "To Get",
-                                                data = List(listSize) { 0.0 },
-                                                barColor = khataColors.income
-                                            ),
-                                            BarParameters(
-                                                dataName = "To Give",
-                                                data = List(listSize) { 0.0 },
-                                                barColor = khataColors.expense
+                                    if (uiState.overview.totalReceivable > 0) {
+                                        val savingsRate =
+                                            ((uiState.overview.totalReceivable - uiState.overview.totalPayable) / uiState.overview.totalReceivable * 100).coerceIn(
+                                                0.0,
+                                                100.0
+                                            )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.TrendingUp,
+                                                contentDescription = null,
+                                                tint = khataColors.income,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "${savingsRate.toInt()}% cash retention rate",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = khataColors.income,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Segmented Control
+                                Box(modifier = Modifier.weight(1f)) {
+                                    TimeframeSegmentedControl(
+                                        selectedIndex = uiState.selectedTimeframe,
+                                        options = timeframeLabels,
+                                        onUpdate = onTimeframeChange
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(40.dp))
+
+                            // Charts Row: Bar Chart & Donut Allocation
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                // Bar Chart Column
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1.2f)
+                                        .height(300.dp)
+                                ) {
+                                    val realData = uiState.cashFlowData
+                                    val dynamicLabels =
+                                        remember(uiState.selectedTimeframe, uiState.cashFlowLabels) {
+                                            uiState.cashFlowLabels.ifEmpty {
+                                                when (uiState.selectedTimeframe) {
+                                                    0 -> listOf(
+                                                        "Sun",
+                                                        "Mon",
+                                                        "Tue",
+                                                        "Wed",
+                                                        "Thu",
+                                                        "Fri",
+                                                        "Sat"
+                                                    )
+
+                                                    1 -> listOf("W1", "W2", "W3", "W4")
+                                                    2 -> {
+                                                        val currentMonth = LocalDate.now()
+                                                        (5 downTo 0).map {
+                                                            currentMonth.minusMonths(it.toLong()).month.getDisplayName(
+                                                                TextStyle.SHORT,
+                                                                Locale.getDefault()
+                                                            )
+                                                        }
+                                                    }
+
+                                                    else -> listOf(
+                                                        "Jan",
+                                                        "Mar",
+                                                        "May",
+                                                        "Jul",
+                                                        "Sep",
+                                                        "Nov"
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                    val chartData =
+                                        if (realData.isNotEmpty() && realData.first().data.isNotEmpty()) {
+                                            realData
+                                        } else {
+                                            val listSize = dynamicLabels.size
+                                            listOf(
+                                                BarParameters(
+                                                    dataName = "To Get",
+                                                    data = List(listSize) { 0.0 },
+                                                    barColor = khataColors.income
+                                                ),
+                                                BarParameters(
+                                                    dataName = "To Give",
+                                                    data = List(listSize) { 0.0 },
+                                                    barColor = khataColors.expense
+                                                )
+                                            )
+                                        }
+
+                                    Column {
+                                        Text(
+                                            text = "Cash Flow Analytics",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Black,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(bottom = 12.dp)
+                                        )
+                                        BarChart(
+                                            chartParameters = chartData,
+                                            xAxisData = dynamicLabels,
+                                            isShowGrid = true,
+                                            gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                            showYAxis = false,
+                                            barWidth = if (uiState.selectedTimeframe > 1) 10.dp else 20.dp,
+                                            spaceBetweenBars = 4.dp,
+                                            spaceBetweenGroups = if (uiState.selectedTimeframe > 1) 16.dp else 32.dp,
+                                            barCornerRadius = 4.dp,
+                                            legendPosition = LegendPosition.BOTTOM,
+                                            xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                fontWeight = FontWeight.Black
                                             )
                                         )
                                     }
+                                }
 
-                                BarChart(
-                                    chartParameters = chartData,
-                                    xAxisData = dynamicLabels,
-                                    isShowGrid = true,
-                                    gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                    showYAxis = false,
-                                    barWidth = if (uiState.selectedTimeframe > 1) 12.dp else 24.dp,
-                                    spaceBetweenBars = 6.dp,
-                                    spaceBetweenGroups = if (uiState.selectedTimeframe > 1) 24.dp else 40.dp,
-                                    barCornerRadius = 4.dp,
-                                    legendPosition = LegendPosition.BOTTOM,
-                                    xAxisStyle = MaterialTheme.typography.labelSmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                        fontWeight = FontWeight.Black
-                                    )
-                                )
+                                // Allocation Donut Card Column
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Column {
+                                        Text(
+                                            text = "Distribution Breakdown",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Black,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(bottom = 12.dp)
+                                        )
+                                        DistributionDonutCard(
+                                            uiState = uiState,
+                                            isShowingDebts = isShowingDebts,
+                                            isShowingCategories = isShowingCategories,
+                                            onShowingDebtsChange = { isShowingDebts = it },
+                                            onShowingCategoriesChange = { isShowingCategories = it }
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(40.dp))
+                            Spacer(modifier = Modifier.height(40.dp))
 
-                        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                            AnalyticsCard(
-                                totalReceivable = uiState.overview.totalReceivable.toInt(),
-                                totalPayable = uiState.overview.totalPayable.toInt(),
-                                timeframeLabel = selectedLabel
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(40.dp))
-
-                        BudgetProgressCard(
-                            totalExpense = uiState.overview.totalPayable,
-                            budgetLimit = uiState.budgetLimit
-                        )
-
-                        Spacer(modifier = Modifier.height(40.dp))
-
-                        Text(
-                            text = "Distribution Breakdown",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(40.dp))
-
-                        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                            DistributionDonutCard(
-                                uiState = uiState,
-                                isShowingDebts = isShowingDebts,
-                                isShowingCategories = isShowingCategories,
-                                onShowingDebtsChange = { isShowingDebts = it },
-                                onShowingCategoriesChange = { isShowingCategories = it }
-                            )
+                            // Cards Row: Analytics & Budget Cards
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    AnalyticsCard(
+                                        totalReceivable = uiState.overview.totalReceivable.toInt(),
+                                        totalPayable = uiState.overview.totalPayable.toInt(),
+                                        timeframeLabel = selectedLabel
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    BudgetProgressCard(
+                                        totalExpense = uiState.overview.totalPayable,
+                                        budgetLimit = uiState.budgetLimit
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(40.dp))
@@ -1088,28 +1330,92 @@ private fun AnalyticsContent(
 
         if (filteredListData.isEmpty()) {
             item {
-                Text(
-                    text = if (isSearchActive) "No results match your search." else "No allocations recorded for this range.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Text(
+                        text = if (isSearchActive) "No results match your search." else "No allocations recorded for this range.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .widthIn(max = 840.dp)
+                            .padding(horizontal = 24.dp, vertical = 32.dp)
+                    )
+                }
             }
         } else {
-            items(filteredListData, key = { it.partName }) { data ->
-                if (isShowingCategories) {
-                    SpentByCategoryItem(
-                        categoryName = data.partName,
-                        amount = data.data,
-                        modifier = Modifier.animateItem()
-                    )
-                } else {
-                    SpentByFriendItem(
-                        friendName = data.partName,
-                        amount = data.data,
-                        isCredit = !isShowingDebts,
-                        modifier = Modifier.animateItem()
-                    )
+            if (isCompact) {
+                items(filteredListData, key = { it.partName }) { data ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 840.dp)
+                        ) {
+                            if (isShowingCategories) {
+                                SpentByCategoryItem(
+                                    categoryName = data.partName,
+                                    amount = data.data,
+                                    modifier = Modifier.animateItem()
+                                )
+                            } else {
+                                SpentByFriendItem(
+                                    friendName = data.partName,
+                                    amount = data.data,
+                                    isCredit = !isShowingDebts,
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                val chunks = filteredListData.chunked(2)
+                items(chunks, key = { chunk -> chunk.map { it.partName }.joinToString("-") }) { chunk ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 840.dp)
+                                .padding(horizontal = 24.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            for (data in chunk) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (isShowingCategories) {
+                                        SpentByCategoryItem(
+                                            categoryName = data.partName,
+                                            amount = data.data,
+                                            modifier = Modifier.animateItem()
+                                        )
+                                    } else {
+                                        SpentByFriendItem(
+                                            friendName = data.partName,
+                                            amount = data.data,
+                                            isCredit = !isShowingDebts,
+                                            modifier = Modifier.animateItem()
+                                        )
+                                    }
+                                }
+                            }
+                            if (chunk.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }

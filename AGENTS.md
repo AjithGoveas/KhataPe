@@ -135,3 +135,31 @@ structural safety, and visual consistency.
   completely.
 
 ---
+
+## 8. Adaptive & Responsive Layout System
+
+* **WindowSizeClass Architecture:**
+    * The application calculates layout classes using `calculateWindowSizeClass()` based on width/height limits:
+        * **Compact:** `< 600.dp` width (Standard Phones)
+        * **Medium:** `600.dp` to `840.dp` (Foldables, small tablets)
+        * **Expanded:** `>= 840.dp` (Large tablets, desktops)
+    * Always access the size class globally inside composables via `LocalWindowSizeClass.current`.
+
+* **Navigation Rule:**
+    * Always render the floating navigation bar (`BottomNavigationBar(navController)`) globally at the bottom of the screens across all viewport width classes (`Compact`, `Medium`, and `Expanded`) for unified consistency.
+
+* **Two-Column Authentication Screens Layout:**
+    * On wide viewports (`!isCompact`), the Login and SignUp screens must adapt to a balanced two-column split structure using a `Row`.
+    * **Left Column:** A dark immersive panel with background `khataColors.headerSurface` that displays the branding logo and welcome headline.
+    * **Right Column:** A clean, scrollable container with background `MaterialTheme.colorScheme.surface`, centering the authentication form inside a max-width limit (`widthIn(max = 460.dp)`).
+
+* **Constrained Width Limits (Anti-Stretch):**
+    * Single-column scrolling collections, lists, or setting screens must not stretch to full width on wide viewports. Center-align the column using `contentAlignment = Alignment.TopCenter` and set width constraints using `Modifier.widthIn(max = 840.dp)`.
+
+* **Adaptive Multi-Column Lists (Chunking):**
+    * On medium or expanded layouts, lists of elements (e.g. ledger entries or category metrics) should be chunked into pairs and rendered inside balanced side-by-side grids (e.g. `summaries.chunked(2)`) to make maximum use of the horizontal layout.
+
+* **Side-by-Side Dashboard & Chart Scaling:**
+    * Avoid stacking charts and metrics vertically on wide layouts. Group related cards (e.g. Net Position + Line Chart, or Bar Chart + Allocation Pie Chart) inside a `Row` and balance their weights (`Modifier.weight(1f)`) to fit side-by-side.
+
+---

@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -66,7 +68,10 @@ import dev.ajithgoveas.khatape.ui.components.charts.lineChart.LineChart
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineParameters
 import dev.ajithgoveas.khatape.ui.components.charts.lineChart.model.LineType
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
+import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
+import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
+import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.abs
 
@@ -115,30 +120,38 @@ fun DashboardScreen(
         else summaries.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
 
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
         bottomBar = { BottomNavigationBar(navController) }
     ) { innerPadding ->
-        DashboardContent(
-            userName = userName,
-            summaries = filteredSummaries,
-            netWorthTrendState = netWorthTrendState,
-            totalReceivable = totalReceivable,
-            totalPayable = totalPayable,
-            netBalance = netBalance,
-            visibleState = visibleState,
-            innerPadding = innerPadding,
-            onCustomerClick = onCustomerClick,
-            onRecentsClick = onRecentsClick,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            isSearchActive = isSearchActive,
-            onToggleSearch = {
-                isSearchActive = it
-                if (!it) searchQuery = ""
-            }
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            DashboardContent(
+                userName = userName,
+                summaries = filteredSummaries,
+                netWorthTrendState = netWorthTrendState,
+                totalReceivable = totalReceivable,
+                totalPayable = totalPayable,
+                netBalance = netBalance,
+                visibleState = visibleState,
+                innerPadding = innerPadding,
+                onCustomerClick = onCustomerClick,
+                onRecentsClick = onRecentsClick,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                isSearchActive = isSearchActive,
+                onToggleSearch = {
+                    isSearchActive = it
+                    if (!it) searchQuery = ""
+                }
+            )
+        }
     }
 
     if (showRationale) {
@@ -177,6 +190,8 @@ private fun DashboardContent(
     onToggleSearch: (Boolean) -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -200,7 +215,8 @@ private fun DashboardContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(khataColors.headerSurface)
+                    .background(khataColors.headerSurface),
+                contentAlignment = Alignment.TopCenter
             ) {
                 Surface(
                     modifier = Modifier
@@ -212,59 +228,124 @@ private fun DashboardContent(
                     Spacer(modifier = Modifier.height(80.dp))
                 }
 
-                AnalyticsCard(
-                    totalPayable = totalPayable.toInt(),
-                    totalReceivable = totalReceivable.toInt(),
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
+                        .padding(horizontal = 24.dp)
+                ) {
+                    AnalyticsCard(
+                        totalPayable = totalPayable.toInt(),
+                        totalReceivable = totalReceivable.toInt(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
         item {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Text(
-                    text = if (isSearchActive) "Search Results" else "Recent Ledgers",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (!isSearchActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "View All",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = if (isSearchActive) "Search Results" else "Recent Ledgers",
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onRecentsClick() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (!isSearchActive) {
+                        Text(
+                            text = "View All",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onRecentsClick() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }
 
         if (summaries.isEmpty()) {
             item {
-                if (isSearchActive) {
-                    EmptySearchState()
-                } else {
-                    EmptyDashboardState(onAddClick = onRecentsClick)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(modifier = Modifier.widthIn(max = 840.dp)) {
+                        if (isSearchActive) {
+                            EmptySearchState()
+                        } else {
+                            EmptyDashboardState(onAddClick = onRecentsClick)
+                        }
+                    }
                 }
             }
         } else {
-            items(summaries, key = { it.friendId }) { summary ->
-                DesignTransactionItem(
-                    summary = summary,
-                    onClick = { onCustomerClick(summary.friendId) },
-                    modifier = Modifier.animateItem()
-                )
+            if (isCompact) {
+                items(summaries, key = { it.friendId }) { summary ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(modifier = Modifier.widthIn(max = 840.dp)) {
+                            DesignTransactionItem(
+                                summary = summary,
+                                onClick = { onCustomerClick(summary.friendId) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+            } else {
+                val chunks = summaries.chunked(2)
+                items(chunks) { chunk ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 840.dp)
+                                .padding(horizontal = 24.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            for (summary in chunk) {
+                                DesignTransactionItem(
+                                    summary = summary,
+                                    onClick = { onCustomerClick(summary.friendId) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .animateItem()
+                                )
+                            }
+                            if (chunk.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -283,169 +364,238 @@ private fun DashboardHeader(
     onToggleSearch: (Boolean) -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(khataColors.headerSurface)
-            .padding(top = innerPadding.calculateTopPadding() + 24.dp)
+            .padding(top = innerPadding.calculateTopPadding() + 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top Profile Section / Search Bar
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .height(56.dp),
-            contentAlignment = Alignment.Center
+                .widthIn(max = 840.dp)
         ) {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = {
-                    fadeIn(tween(300)) togetherWith fadeOut(tween(300))
-                },
-                label = "HeaderSearchAnim"
-            ) { active ->
-                if (active) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        IconButton(
-                            onClick = { onToggleSearch(false) },
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+            // Top Profile Section / Search Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .height(56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = isSearchActive,
+                    transitionSpec = {
+                        fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                    },
+                    label = "HeaderSearchAnim"
+                ) { active ->
+                    if (active) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Close Search",
-                                tint = khataColors.onHeaderSurface
+                            IconButton(
+                                onClick = { onToggleSearch(false) },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Close Search",
+                                    tint = khataColors.onHeaderSurface
+                                )
+                            }
+                            DynamicSearchBar(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = "Search ledgers...",
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        DynamicSearchBar(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = "Search ledgers...",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AvatarIcon(
-                                name = userName,
-                                size = AvatarSize.M,
-                                containerColor = khataColors.onHeaderSurface.copy(alpha = 0.12f),
-                                contentColor = khataColors.onHeaderSurface
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Good Morning,",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
-                                    fontWeight = FontWeight.Bold
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AvatarIcon(
+                                    name = userName,
+                                    size = AvatarSize.M,
+                                    containerColor = khataColors.onHeaderSurface.copy(alpha = 0.12f),
+                                    contentColor = khataColors.onHeaderSurface
                                 )
-                                Text(
-                                    text = userName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
-                                    color = khataColors.onHeaderSurface
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Good Morning,",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = userName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Black,
+                                        color = khataColors.onHeaderSurface
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { onToggleSearch(true) },
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Search",
+                                    tint = khataColors.onHeaderSurface
                                 )
                             }
                         }
+                    }
+                }
+            }
 
-                        IconButton(
-                            onClick = { onToggleSearch(true) },
+            Spacer(modifier = Modifier.height(32.dp))
+
+            if (isCompact) {
+                // Balance Section
+                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                    Text(
+                        text = "NET POSITION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = "₹${"%,.0f".format(abs(netBalance))}",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 48.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-1.5).sp
+                        ),
+                        color = khataColors.onHeaderSurface
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Line Chart
+                AnimatedVisibility(
+                    visibleState = visibleState,
+                    enter = fadeIn(tween(1000, 200)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .padding(horizontal = 8.dp)
+                ) {
+                    val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
+                        processTrendData(netWorthTrendState, khataColors.onHeaderSurface)
+                    }
+
+                    LineChart(
+                        linesParameters = listOf(lineParams),
+                        xAxisData = xAxisLabels,
+                        isGrid = false,
+                        showYAxis = false,
+                        showXAxis = true,
+                        legendPosition = LegendPosition.DISAPPEAR,
+                        xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                            color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 10.sp
+                        )
+                    )
+                }
+            } else {
+                // Wide Screen Side-By-Side Layout
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Balance Column
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "NET POSITION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "₹${"%,.0f".format(abs(netBalance))}",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-1.5).sp
+                            ),
+                            color = khataColors.onHeaderSurface
+                        )
+                    }
+
+                    // Chart Column
+                    Box(modifier = Modifier.weight(1.2f)) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visibleState = visibleState,
+                            enter = fadeIn(tween(1000, 200)),
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(khataColors.onHeaderSurface.copy(alpha = 0.12f))
+                                .fillMaxWidth()
+                                .height(180.dp)
                         ) {
-                            Icon(
-                                Icons.Rounded.Search,
-                                contentDescription = "Search",
-                                tint = khataColors.onHeaderSurface
+                            val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
+                                processTrendData(netWorthTrendState, khataColors.onHeaderSurface)
+                            }
+
+                            LineChart(
+                                linesParameters = listOf(lineParams),
+                                xAxisData = xAxisLabels,
+                                isGrid = false,
+                                showYAxis = false,
+                                showXAxis = true,
+                                legendPosition = LegendPosition.DISAPPEAR,
+                                xAxisStyle = MaterialTheme.typography.labelSmall.copy(
+                                    color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp
+                                )
                             )
                         }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // Balance Section
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            Text(
-                text = "NET POSITION",
-                style = MaterialTheme.typography.labelSmall,
-                color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp
-            )
-            Text(
-                text = "₹${"%,.0f".format(abs(netBalance))}",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1.5).sp
-                ),
-                color = khataColors.onHeaderSurface
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Line Chart
-        AnimatedVisibility(
-            visibleState = visibleState,
-            enter = fadeIn(tween(1000, 200)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .padding(horizontal = 8.dp)
-        ) {
-            val (lineParams, xAxisLabels) = remember(netWorthTrendState) {
-                processTrendData(netWorthTrendState, khataColors.onHeaderSurface)
-            }
-
-            LineChart(
-                linesParameters = listOf(lineParams),
-                xAxisData = xAxisLabels,
-                isGrid = false,
-                showYAxis = false,
-                showXAxis = true,
-                legendPosition = LegendPosition.DISAPPEAR,
-                xAxisStyle = MaterialTheme.typography.labelSmall.copy(
-                    color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 10.sp
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.size(14.dp)
                 )
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = khataColors.onHeaderSurface.copy(alpha = 0.4f),
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "Account equity trend over last 7 days",
-                style = MaterialTheme.typography.labelSmall,
-                color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
-                fontWeight = FontWeight.Bold
-            )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Account equity trend over last 7 days",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = khataColors.onHeaderSurface.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

@@ -152,8 +152,11 @@ fun KhataPeTheme(
         }
     }
 
+    val windowSizeClass = calculateWindowSizeClass()
+
     CompositionLocalProvider(
-        LocalKhataColors provides semanticColors
+        LocalKhataColors provides semanticColors,
+        LocalWindowSizeClass provides windowSizeClass
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

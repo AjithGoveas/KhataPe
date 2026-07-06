@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,7 +84,10 @@ import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
+import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
+import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
+import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass
 import dev.ajithgoveas.khatape.ui.theme.model.AppTheme
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -128,33 +133,41 @@ fun SettingsScreen(
         }
     }
 
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
         bottomBar = { BottomNavigationBar(navController) },
         snackbarHost = { SnackbarHost(snackBarHostState) }
     ) { innerPadding ->
-        SettingsContent(
-            userProfile = userProfile,
-            currentTheme = currentTheme,
-            budgetLimit = budgetLimit,
-            notificationsEnabled = notificationsEnabled,
-            appVersion = getAppVersion(context),
-            visibleState = visibleState,
-            innerPadding = innerPadding,
-            onThemeClick = { showThemeDialog = true },
-            onBudgetClick = { showBudgetDialog = true },
-            onNotificationToggle = { enabled ->
-                handleNotificationToggle(
-                    context,
-                    enabled,
-                    viewModel
-                )
-            },
-            onBackupClick = { scope.launch { snackBarHostState.showSnackbar("Backup feature coming soon!") } },
-            onClearDataClick = { showClearDataDialog = true },
-            onLogoutClick = { viewModel.logout() }
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            SettingsContent(
+                userProfile = userProfile,
+                currentTheme = currentTheme,
+                budgetLimit = budgetLimit,
+                notificationsEnabled = notificationsEnabled,
+                appVersion = getAppVersion(context),
+                visibleState = visibleState,
+                innerPadding = innerPadding,
+                onThemeClick = { showThemeDialog = true },
+                onBudgetClick = { showBudgetDialog = true },
+                onNotificationToggle = { enabled ->
+                    handleNotificationToggle(
+                        context,
+                        enabled,
+                        viewModel
+                    )
+                },
+                onBackupClick = { scope.launch { snackBarHostState.showSnackbar("Backup feature coming soon!") } },
+                onClearDataClick = { showClearDataDialog = true },
+                onLogoutClick = { viewModel.logout() }
+            )
+        }
     }
 
     // --- Dialogs ---
@@ -210,9 +223,12 @@ private fun SettingsContent(
         }
 
         item {
-            Box(modifier = Modifier
-                .fillMaxWidth()
-                .background(khataColors.headerSurface)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(khataColors.headerSurface),
+                contentAlignment = Alignment.TopCenter
+            ) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,75 +239,88 @@ private fun SettingsContent(
                     Spacer(modifier = Modifier.height(110.dp))
                 }
 
-                ProfileCard(
-                    name = userProfile?.name ?: "User Account",
-                    email = userProfile?.email ?: "khatape@offline.dev",
+                Box(
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
                         .padding(horizontal = 24.dp)
                         .padding(top = 32.dp)
-                )
+                ) {
+                    ProfileCard(
+                        name = userProfile?.name ?: "User Account",
+                        email = userProfile?.email ?: "khatape@offline.dev",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
         item {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 24.dp)
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
+                        .padding(horizontal = 24.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                SettingsGroup(title = "PREFERENCES") {
-                    SettingsRow(
-                        Icons.Rounded.Palette,
-                        "App Theme",
-                        "Customize your look",
-                        currentTheme.name.lowercase().capitalizeWord(),
-                        onThemeClick
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    SettingsRow(
-                        Icons.Rounded.AccountBalanceWallet,
-                        "Monthly Budget",
-                        "Track spend limits",
-                        "₹${"%,.0f".format(budgetLimit)}",
-                        onBudgetClick
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    NotificationToggleRow(notificationsEnabled, onNotificationToggle)
-                }
+                    SettingsGroup(title = "PREFERENCES") {
+                        SettingsRow(
+                            Icons.Rounded.Palette,
+                            "App Theme",
+                            "Customize your look",
+                            currentTheme.name.lowercase().capitalizeWord(),
+                            onThemeClick
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        SettingsRow(
+                            Icons.Rounded.AccountBalanceWallet,
+                            "Monthly Budget",
+                            "Track spend limits",
+                            "₹${"%,.0f".format(budgetLimit)}",
+                            onBudgetClick
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        NotificationToggleRow(notificationsEnabled, onNotificationToggle)
+                    }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(32.dp))
 
-                SettingsGroup(title = "DATA & PRIVACY") {
-                    SettingsRow(
-                        Icons.Rounded.CloudUpload,
-                        "Cloud Backup",
-                        "Secure your records",
-                        onClick = onBackupClick
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    SettingsRow(
-                        Icons.Rounded.DeleteForever,
-                        "Wipe Data",
-                        "Clear all transactions",
-                        isDestructive = true,
-                        onClick = onClearDataClick
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    SettingsRow(
-                        Icons.AutoMirrored.Rounded.Logout,
-                        "Logout",
-                        "Sign out safely",
-                        onClick = onLogoutClick
-                    )
-                }
+                    SettingsGroup(title = "DATA & PRIVACY") {
+                        SettingsRow(
+                            Icons.Rounded.CloudUpload,
+                            "Cloud Backup",
+                            "Secure your records",
+                            onClick = onBackupClick
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        SettingsRow(
+                            Icons.Rounded.DeleteForever,
+                            "Wipe Data",
+                            "Clear all transactions",
+                            isDestructive = true,
+                            onClick = onClearDataClick
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        SettingsRow(
+                            Icons.AutoMirrored.Rounded.Logout,
+                            "Logout",
+                            "Sign out safely",
+                            onClick = onLogoutClick
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(32.dp))
 
-                SettingsGroup(title = "ABOUT") {
-                    SettingsRow(Icons.Rounded.Info, "Version", appVersion)
+                    SettingsGroup(title = "ABOUT") {
+                        SettingsRow(Icons.Rounded.Info, "Version", appVersion)
+                    }
                 }
             }
         }
@@ -307,24 +336,30 @@ private fun SettingsHeader(innerPadding: PaddingValues) {
             .background(khataColors.headerSurface)
             .padding(
                 top = innerPadding.calculateTopPadding() + 24.dp,
-                start = 24.dp,
-                end = 24.dp,
                 bottom = 24.dp
-            )
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Black,
-            color = khataColors.onHeaderSurface,
-            letterSpacing = (-1).sp
-        )
-        Text(
-            text = "Manage your preferences & data",
-            style = MaterialTheme.typography.labelLarge,
-            color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
-            fontWeight = FontWeight.Bold
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 840.dp)
+                .padding(horizontal = 24.dp)
+        ) {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Black,
+                color = khataColors.onHeaderSurface,
+                letterSpacing = (-1).sp
+            )
+            Text(
+                text = "Manage your preferences & data",
+                style = MaterialTheme.typography.labelLarge,
+                color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 

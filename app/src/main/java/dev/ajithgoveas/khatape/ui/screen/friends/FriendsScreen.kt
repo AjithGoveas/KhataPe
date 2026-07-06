@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -55,8 +57,11 @@ import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.CreateKhataDialog
 import dev.ajithgoveas.khatape.ui.components.DynamicSearchBar
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
+import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.navigation.Route
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
+import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
+import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.abs
 
@@ -115,6 +120,9 @@ fun FriendsScreen(
         }
     }
 
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -138,17 +146,22 @@ fun FriendsScreen(
         bottomBar = { BottomNavigationBar(navController) },
         snackbarHost = { SnackbarHost(snackBarHostState) }
     ) { innerPadding ->
-        FriendsContent(
-            totalLinked = summaries.size,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            summaries = summaries,
-            processedSummaries = processedSummaries,
-            selectedFilter = selectedFilter,
-            onFilterSelected = { selectedFilter = it },
-            innerPadding = innerPadding,
-            onFriendClick = { id -> navController.navigate(Route.FriendDetail(id)) }
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            FriendsContent(
+                totalLinked = summaries.size,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                summaries = summaries,
+                processedSummaries = processedSummaries,
+                selectedFilter = selectedFilter,
+                onFilterSelected = { selectedFilter = it },
+                innerPadding = innerPadding,
+                onFriendClick = { id -> navController.navigate(Route.FriendDetail(id)) }
+            )
+        }
     }
 
     if (showDialog) {
@@ -175,6 +188,8 @@ private fun FriendsContent(
     onFriendClick: (Long) -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -193,7 +208,8 @@ private fun FriendsContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(khataColors.headerSurface)
+                    .background(khataColors.headerSurface),
+                contentAlignment = Alignment.TopCenter
             ) {
                 Surface(
                     modifier = Modifier
@@ -205,53 +221,120 @@ private fun FriendsContent(
                     Spacer(modifier = Modifier.height(90.dp))
                 }
 
-                KhataOverviewStrip(
-                    summaries = summaries,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
+                        .padding(horizontal = 24.dp)
+                ) {
+                    KhataOverviewStrip(
+                        summaries = summaries,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
         item {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.TopCenter
             ) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(bottom = 24.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 840.dp)
                 ) {
-                    items(FriendFilterType.entries.toTypedArray()) { filter ->
-                        FilterPill(
-                            label = filter.name.replace("_", " "),
-                            isSelected = selectedFilter == filter,
-                            onClick = { onFilterSelected(filter) }
-                        )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(bottom = 24.dp)
+                    ) {
+                        items(FriendFilterType.entries.toTypedArray()) { filter ->
+                            FilterPill(
+                                label = filter.name.replace("_", " "),
+                                isSelected = selectedFilter == filter,
+                                onClick = { onFilterSelected(filter) }
+                            )
+                        }
                     }
-                }
 
-                Text(
-                    text = "DIRECTORY LISTING",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(start = 24.dp, bottom = 12.dp)
-                )
+                    Text(
+                        text = "DIRECTORY LISTING",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(start = 24.dp, bottom = 12.dp)
+                    )
+                }
             }
         }
 
         if (processedSummaries.isEmpty()) {
-            item { FriendsEmptyState() }
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(modifier = Modifier.widthIn(max = 840.dp)) {
+                        FriendsEmptyState()
+                    }
+                }
+            }
         } else {
-            items(processedSummaries, key = { it.friendId }) { summary ->
-                FriendListItem(
-                    summary = summary,
-                    onClick = { onFriendClick(summary.friendId) },
-                    modifier = Modifier.animateItem()
-                )
+            if (isCompact) {
+                items(processedSummaries, key = { it.friendId }) { summary ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(modifier = Modifier.widthIn(max = 840.dp)) {
+                            FriendListItem(
+                                summary = summary,
+                                onClick = { onFriendClick(summary.friendId) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+            } else {
+                val chunks = processedSummaries.chunked(2)
+                items(chunks, key = { chunk -> chunk.map { it.friendId }.joinToString("-") }) { chunk ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 840.dp)
+                                .padding(horizontal = 24.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            for (summary in chunk) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    FriendListItem(
+                                        summary = summary,
+                                        onClick = { onFriendClick(summary.friendId) },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
+                            }
+                            if (chunk.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -265,38 +348,81 @@ private fun FriendsHeader(
     innerPadding: PaddingValues
 ) {
     val khataColors = LocalKhataColors.current
+    val windowSize = LocalWindowSizeClass.current
+    val isCompact = windowSize.widthSizeClass == WindowWidthSizeClass.COMPACT
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(khataColors.headerSurface)
             .padding(
                 top = innerPadding.calculateTopPadding() + 24.dp,
-                start = 24.dp,
-                end = 24.dp,
                 bottom = 32.dp
-            )
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Friends",
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Black,
-            color = khataColors.onHeaderSurface,
-            letterSpacing = (-1).sp
-        )
-        Text(
-            text = "$totalLinked active linked accounts",
-            style = MaterialTheme.typography.labelLarge,
-            color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
-            fontWeight = FontWeight.Bold
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 840.dp)
+                .padding(horizontal = 24.dp)
+        ) {
+            if (isCompact) {
+                Text(
+                    text = "Friends",
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Black,
+                    color = khataColors.onHeaderSurface,
+                    letterSpacing = (-1).sp
+                )
+                Text(
+                    text = "$totalLinked active linked accounts",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                    fontWeight = FontWeight.Bold
+                )
 
-        Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(32.dp))
 
-        DynamicSearchBar(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = "Search by name..."
-        )
+                DynamicSearchBar(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    placeholder = "Search by name..."
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Friends",
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Black,
+                            color = khataColors.onHeaderSurface,
+                            letterSpacing = (-1).sp
+                        )
+                        Text(
+                            text = "$totalLinked active linked accounts",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = khataColors.onHeaderSurface.copy(alpha = 0.6f),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(32.dp))
+
+                    Box(modifier = Modifier.width(360.dp)) {
+                        DynamicSearchBar(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = "Search by name..."
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
