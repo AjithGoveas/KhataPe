@@ -84,7 +84,6 @@ import dev.ajithgoveas.khatape.ui.components.AvatarIcon
 import dev.ajithgoveas.khatape.ui.components.AvatarSize
 import dev.ajithgoveas.khatape.ui.components.NotificationRationaleDialog
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
-import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
 import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass

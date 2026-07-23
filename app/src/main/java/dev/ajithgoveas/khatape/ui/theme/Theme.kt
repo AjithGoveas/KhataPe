@@ -101,7 +101,17 @@ data class KhataSemanticColors(
     val warning: Color,
     val info: Color,
     val headerSurface: Color,
-    val onHeaderSurface: Color
+    val onHeaderSurface: Color,
+    val pastelIceSky: Color = PastelIceSky,
+    val pastelIceSkyText: Color = PastelIceSkyText,
+    val pastelLavender: Color = PastelLavender,
+    val pastelLavenderText: Color = PastelLavenderText,
+    val pastelBlushRose: Color = PastelBlushRose,
+    val pastelBlushRoseText: Color = PastelBlushRoseText,
+    val pastelMatchaSage: Color = PastelMatchaSage,
+    val pastelMatchaSageText: Color = PastelMatchaSageText,
+    val borderSubtle: Color = BorderSubtle,
+    val carbonSurface: Color = CarbonSurface
 )
 
 val LightSemanticColors = KhataSemanticColors(

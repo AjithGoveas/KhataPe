@@ -99,7 +99,6 @@ import dev.ajithgoveas.khatape.ui.components.charts.baseComponents.model.LegendP
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.PieChart
 import dev.ajithgoveas.khatape.ui.components.charts.donutChart.model.PieChartData
 import dev.ajithgoveas.khatape.ui.navigation.BottomNavigationBar
-import dev.ajithgoveas.khatape.ui.navigation.AdaptiveNavigationRail
 import dev.ajithgoveas.khatape.ui.theme.LocalKhataColors
 import dev.ajithgoveas.khatape.ui.theme.LocalWindowSizeClass
 import dev.ajithgoveas.khatape.ui.theme.WindowWidthSizeClass

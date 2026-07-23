@@ -35,3 +35,23 @@ val ExpenseRedContainer = Color(0xFFFEF2F2)
 val ExpenseRedContainerDark = Color(0xFF7F1D1D)
 val WarningAmber = Color(0xFFF59E0B)
 val InfoBlue = Color(0xFF3B82F6)
+
+// --- CHARCOAL & PASTEL MODERNISM TOKENS ---
+val VelvetCharcoal = Color(0xFF0C0D0E)
+val CarbonSurface = Color(0xFF18191C)
+val CarbonElevated = Color(0xFF222428)
+val CarbonHighlight = Color(0xFF2C2E34)
+val BorderSubtle = Color(0xFF33363F)
+val MidnightSlate = Color(0xFF0F172A)
+
+// Tactile Pastel Hero Tokens
+val PastelIceSky = Color(0xFFE0F2FE)
+val PastelIceSkyText = Color(0xFF0284C7)
+val PastelLavender = Color(0xFFF3E8FF)
+val PastelLavenderText = Color(0xFF7E22CE)
+val PastelBlushRose = Color(0xFFFFE4E6)
+val PastelBlushRoseText = Color(0xFFBE123C)
+val PastelMatchaSage = Color(0xFFDCFCE7)
+val PastelMatchaSageText = Color(0xFF15803D)
+val PastelSunburstAmber = Color(0xFFFEF3C7)
+val PastelSunburstAmberText = Color(0xFFB45309)
